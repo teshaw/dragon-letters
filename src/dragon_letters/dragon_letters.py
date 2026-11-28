@@ -183,35 +183,76 @@ def build_dragon(path, rng, pal, unit, maxhw, step, wings):
     return items
 
 
-def build_scene(text, seed, wings, W, H):
-    chars = [c for c in text.upper() if c in LETTERS or c == " "]
-    if not chars:
+def build_scene(text, seed, wings, W, H, wrap=False):
+    words = [[c for c in w if c in LETTERS] for w in text.upper().split()]
+    words = [w for w in words if w]
+    if not words:
         return []
-    widths = [WIDTH.get(c, 0.8) for c in chars]
     gap = 0.45
-    span = sum(widths) + gap * (len(chars) - 1)
-    unit = min(H * 0.6, W * 0.9 / span)
-    x = (W - span * unit) / 2
-    y0 = (H - unit) / 2
+    sp = WIDTH[" "] + 2 * gap  # space between words, in letter-box units
+
+    def wwidth(w):
+        return sum(WIDTH.get(c, 0.8) for c in w) + gap * (len(w) - 1)
+
+    def lwidth(line):
+        return sum(wwidth(w) for w in line) + sp * (len(line) - 1)
+
+    def pack(maxw):
+        lines, cur = [[]], 0
+        for w in words:
+            ww = wwidth(w)
+            if not lines[-1]:
+                lines[-1].append(w)
+                cur = ww
+            elif wrap and cur + sp + ww > maxw:
+                lines.append([w])
+                cur = ww
+            else:
+                lines[-1].append(w)
+                cur += sp + ww
+        return lines
+
+    line_gap = 1.45  # line pitch as a multiple of letter height
+    if wrap:
+        unit = H * 0.6
+        while True:  # shrink until the wrapped block fits the canvas
+            lines = pack(W * 0.9 / unit)
+            fits = (max(wwidth(w) for w in words) * unit <= W * 0.9
+                    and ((len(lines) - 1) * line_gap + 1) * unit <= H * 0.9)
+            if fits or unit < 10:
+                break
+            unit *= 0.93
+    else:
+        lines = pack(0)
+        unit = min(H * 0.6, W * 0.9 / lwidth(lines[0]))
+
+    pitch = unit * line_gap
+    top = (H - ((len(lines) - 1) * pitch + unit)) / 2
     maxhw = unit * 0.065
     step = unit * 0.035
     base_hue = random.Random(seed).random()
 
-    items = []
-    for i, (c, w) in enumerate(zip(chars, widths)):
-        if c != " ":
-            h = base_hue + 0.11 * i
-            pal = {"body": hexcol(h, 0.7, 0.5), "line": hexcol(h, 0.8, 0.15),
-                   "belly": hexcol(h + 0.04, 0.45, 0.85), "spike": hexcol(h + 0.08, 0.7, 0.95),
-                   "wing": hexcol(h + 0.08, 0.55, 0.55)}
-            for si, stroke in enumerate(LETTERS[c]):
-                rng = random.Random(f"{seed}-{i}-{si}")
-                pts = [(x + px * w * unit, y0 + py * unit) for px, py in stroke]
-                path = resample(chaikin(pts), step)
-                if rng.random() < 0.5:
-                    path.reverse()
-                items += build_dragon(path, rng, pal, unit, maxhw, step, wings)
-        x += (w + gap) * unit
+    items, i = [], 0
+    for li, line in enumerate(lines):
+        x = (W - lwidth(line) * unit) / 2
+        y0 = top + li * pitch
+        for word in line:
+            for c in word:
+                w = WIDTH.get(c, 0.8)
+                h = base_hue + 0.11 * i
+                pal = {"body": hexcol(h, 0.7, 0.5), "line": hexcol(h, 0.8, 0.15),
+                       "belly": hexcol(h + 0.04, 0.45, 0.85), "spike": hexcol(h + 0.08, 0.7, 0.95),
+                       "wing": hexcol(h + 0.08, 0.55, 0.55)}
+                for si, stroke in enumerate(LETTERS[c]):
+                    rng = random.Random(f"{seed}-{i}-{si}")
+                    pts = [(x + px * w * unit, y0 + py * unit) for px, py in stroke]
+                    path = resample(chaikin(pts), step)
+                    if rng.random() < 0.5:
+                        path.reverse()
+                    items += build_dragon(path, rng, pal, unit, maxhw, step, wings)
+                x += (w + gap) * unit
+                i += 1
+            x += (WIDTH[" "] + gap) * unit
     return items
 
 
@@ -239,7 +280,7 @@ def export_svg(items, W, H, path):
         f.write("\n".join(out))
 
 
-def run_gui(text, seed, wings):
+def run_gui(text, seed, wings, wrap):
     import tkinter as tk
     from tkinter import filedialog
 
@@ -251,7 +292,8 @@ def run_gui(text, seed, wings):
     text_var = tk.StringVar(value=text)
     seed_var = tk.IntVar(value=seed)
     wings_var = tk.BooleanVar(value=wings)
-    tk.Entry(bar, textvariable=text_var, width=24, font=("TkDefaultFont", 14)).pack(side="left")
+    wrap_var = tk.BooleanVar(value=wrap)
+    tk.Entry(bar, textvariable=text_var, width=32, font=("TkDefaultFont", 14)).pack(side="left")
     canvas = tk.Canvas(root, width=1000, height=480, bg=BG, highlightthickness=0)
     state = {"job": None, "items": [], "size": (1000, 480)}
 
@@ -261,7 +303,7 @@ def run_gui(text, seed, wings):
             seed = seed_var.get()
         except tk.TclError:
             return
-        items = build_scene(text_var.get(), seed, wings_var.get(), W, H)
+        items = build_scene(text_var.get(), seed, wings_var.get(), W, H, wrap_var.get())
         state["items"], state["size"] = items, (W, H)
         canvas.delete("all")
         for it in items:
@@ -294,6 +336,7 @@ def run_gui(text, seed, wings):
     tk.Label(bar, text="Seed").pack(side="left")
     tk.Spinbox(bar, from_=0, to=99999, textvariable=seed_var, width=7, command=redraw).pack(side="left")
     tk.Checkbutton(bar, text="Wings", variable=wings_var, command=redraw).pack(side="left", padx=6)
+    tk.Checkbutton(bar, text="Wrap text", variable=wrap_var, command=redraw).pack(side="left", padx=6)
     tk.Button(bar, text="Export SVG", command=save).pack(side="right")
     canvas.pack(fill="both", expand=True)
 
@@ -307,10 +350,11 @@ if __name__ == "__main__":
     ap.add_argument("--text", default="DRAGON")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--no-wings", action="store_true")
+    ap.add_argument("--wrap", action="store_true", help="wrap long text onto multiple lines")
     ap.add_argument("--svg", help="export to this SVG file instead of opening the GUI")
     args = ap.parse_args()
     if args.svg:
-        export_svg(build_scene(args.text, args.seed, not args.no_wings, 1200, 500), 1200, 500, args.svg)
+        export_svg(build_scene(args.text, args.seed, not args.no_wings, 1200, 500, args.wrap), 1200, 500, args.svg)
         print("wrote", args.svg)
     else:
-        run_gui(args.text, args.seed, not args.no_wings)
+        run_gui(args.text, args.seed, not args.no_wings, args.wrap)
