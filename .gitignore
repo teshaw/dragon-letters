@@ -1,1 +1,10 @@
 /data/
+/.idea/.gitignore
+/.idea/dragon_letters.iml
+/main.py
+/.idea/misc.xml
+/.idea/modules.xml
+/.idea/inspectionProfiles/profiles_settings.xml
+/.idea/pyProjectModel.xml
+/uv.lock
+/.idea/vcs.xml
