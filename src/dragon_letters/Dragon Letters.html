@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dragon Letters</title>
+<style>
+:root {
+  --bg: #f6f3ee; --fg: #241f1a; --panel: #ebe6dd; --line: #cfc7b8; --accent: #2f7d4f; --accent-fg: #ffffff;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1b1815; --fg: #efe9df; --panel: #26221e; --line: #3b352e; --accent: #5fbf85; --accent-fg: #10231a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1b1815; --fg: #efe9df; --panel: #26221e; --line: #3b352e; --accent: #5fbf85; --accent-fg: #10231a;
+  color-scheme: dark;
+}
+html { height: 100%; scroll-padding-top: env(safe-area-inset-top, 0px); }
+body {
+  height: 100%; margin: 0; background: var(--bg); color: var(--fg);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  display: flex; flex-direction: column;
+}
+.bar { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; padding: 10px 12px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.bar input[type=text] { flex: 1 1 200px; min-width: 0; font-size: 18px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+.bar input[type=number] { width: 84px; font-size: 16px; padding: 10px 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+.bar button { font-size: 16px; min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+.bar button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.bar label { display: flex; align-items: center; gap: 6px; font-size: 16px; min-height: 44px; }
+.bar input[type=checkbox] { width: 22px; height: 22px; }
+#stage { flex: 1; min-height: 0; position: relative; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; background: #14110f; touch-action: manipulation; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <input id="text" type="text" value="DRAGON" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Text">
+  <button id="reroll" class="primary">Reroll</button>
+  <label>Seed <input id="seed" type="number" min="0" max="99999" value="1"></label>
+  <label><input id="wings" type="checkbox" checked> Wings</label>
+  <label><input id="wrap" type="checkbox"> Wrap text</label>
+  <button id="save" hidden>Save SVG</button>
+</div>
+<div id="stage"><canvas id="cv"></canvas></div>
+
+<script>
+const BG = "#14110f";
+const LETTERS = {
+  A: [[[0,1],[.5,0],[1,1]], [[.2,.65],[.8,.65]]],
+  B: [[[0,1],[0,0],[.65,0],[.92,.24],[.65,.5],[0,.5]], [[.65,.5],[1,.75],[.65,1],[0,1]]],
+  C: [[[1,.15],[.7,0],[.3,0],[0,.3],[0,.7],[.3,1],[.7,1],[1,.85]]],
+  D: [[[0,0],[0,1]], [[.05,0],[.55,0],[1,.3],[1,.7],[.55,1],[.05,1]]],
+  E: [[[1,0],[0,0],[0,1],[1,1]], [[0,.5],[.75,.5]]],
+  F: [[[1,0],[0,0],[0,1]], [[0,.5],[.75,.5]]],
+  G: [[[1,.15],[.7,0],[.3,0],[0,.3],[0,.7],[.3,1],[.7,1],[1,.75],[1,.55],[.55,.55]]],
+  H: [[[0,0],[0,1]], [[1,0],[1,1]], [[0,.5],[1,.5]]],
+  I: [[[.5,0],[.5,1]]],
+  J: [[[1,0],[1,.7],[.7,1],[.3,1],[0,.75]]],
+  K: [[[0,0],[0,1]], [[1,0],[.05,.55],[1,1]]],
+  L: [[[0,0],[0,1],[1,1]]],
+  M: [[[0,1],[0,0],[.5,.6],[1,0],[1,1]]],
+  N: [[[0,1],[0,0],[1,1],[1,0]]],
+  O: [[[.62,.03],[.85,.15],[1,.5],[.85,.85],[.5,1],[.15,.85],[0,.5],[.15,.15],[.3,.02]]],
+  P: [[[0,1],[0,0],[.7,0],[1,.25],[.7,.55],[0,.55]]],
+  Q: [[[.62,.03],[.85,.15],[1,.5],[.85,.85],[.5,1],[.15,.85],[0,.5],[.15,.15],[.3,.02]], [[.6,.7],[1,1.05]]],
+  R: [[[0,1],[0,0],[.7,0],[1,.25],[.7,.55],[0,.55]], [[.45,.55],[1,1]]],
+  S: [[[1,.15],[.7,0],[.3,0],[0,.2],[.3,.48],[.7,.55],[1,.78],[.7,1],[.3,1],[0,.85]]],
+  T: [[[0,0],[1,0]], [[.5,0],[.5,1]]],
+  U: [[[0,0],[0,.7],[.3,1],[.7,1],[1,.7],[1,0]]],
+  V: [[[0,0],[.5,1],[1,0]]],
+  W: [[[0,0],[.25,1],[.5,.35],[.75,1],[1,0]]],
+  X: [[[0,0],[1,1]], [[1,0],[0,1]]],
+  Y: [[[0,0],[.5,.5],[1,0]], [[.5,.5],[.5,1]]],
+  Z: [[[0,0],[1,0],[0,1],[1,1]]],
+};
+const WIDTH = { I: .25, J: .6, L: .7, M: 1.1, W: 1.2, " ": .5 };
+const wOf = c => WIDTH[c] ?? .8;
+
+// Seeded PRNG so the same seed always gives the same dragons
+function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const rngFor = s => mulberry32(hashStr(String(s)));
+
+function hexcol(h, s, v) {
+  h = ((h % 1) + 1) % 1;
+  const i = Math.floor(h * 6), f = h * 6 - i, p = v * (1 - s), q = v * (1 - f * s), t = v * (1 - (1 - f) * s);
+  const [r, g, b] = [[v, t, p], [q, v, p], [p, v, t], [p, q, v], [t, p, v], [v, p, q]][i % 6];
+  return "#" + [r, g, b].map(x => Math.round(x * 255).toString(16).padStart(2, "0")).join("");
+}
+
+function chaikin(pts, n = 3) {
+  for (let k = 0; k < n; k++) {
+    const out = [pts[0]];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p = pts[i], q = pts[i + 1];
+      out.push([.75 * p[0] + .25 * q[0], .75 * p[1] + .25 * q[1]], [.25 * p[0] + .75 * q[0], .25 * p[1] + .75 * q[1]]);
+    }
+    out.push(pts[pts.length - 1]);
+    pts = out;
+  }
+  return pts;
+}
+
+function resample(pts, step) {
+  const cum = [0];
+  for (let i = 0; i < pts.length - 1; i++) cum.push(cum[i] + Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]));
+  const total = cum[cum.length - 1], n = Math.max(Math.floor(total / step), 6), out = [];
+  let j = 0;
+  for (let k = 0; k <= n; k++) {
+    const s = total * k / n;
+    while (j < cum.length - 2 && cum[j + 1] < s) j++;
+    const f = (s - cum[j]) / ((cum[j + 1] - cum[j]) || 1), a = pts[j], b = pts[j + 1];
+    out.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
+  }
+  return out;
+}
+
+function profile(t) {
+  const v = t < .45 ? Math.pow(t / .45, .7) : t < .8 ? 1 : 1 - .4 * (t - .8) / .2;
+  return Math.max(v, .04);
+}
+
+function buildHead(p, d, h, pal) {
+  const nx = -d[1], ny = d[0];
+  const W = (x, y) => [p[0] + d[0] * x * h + nx * y * h, p[1] + d[1] * x * h + ny * y * h];
+  const items = [];
+  for (const s of [-1, 1]) items.push({ k: "poly", pts: [W(0, s * .45), W(-.9, s * 1.15), W(.55, s * .5)], fill: pal.spike, line: pal.line, w: 1.5 });
+  const half = [[-.2, .55], [.5, .6], [1.1, .38], [1.7, .24]];
+  items.push({ k: "poly", pts: [...half.map(([x, y]) => W(x, -y)), W(1.85, 0), ...half.slice().reverse().map(([x, y]) => W(x, y))], fill: pal.body, line: pal.line, w: 2 });
+  for (const s of [-1, 1]) {
+    const e = W(.6, s * .32), n = W(1.65, s * .1);
+    items.push({ k: "oval", x: e[0], y: e[1], r: h * .13, fill: "#ffd23a", line: pal.line });
+    items.push({ k: "oval", x: e[0], y: e[1], r: h * .06, fill: "#000000", line: "" });
+    items.push({ k: "oval", x: n[0], y: n[1], r: h * .05, fill: pal.line, line: "" });
+  }
+  return items;
+}
+
+function buildDragon(path, rng, pal, unit, maxhw, step, wings) {
+  const n = path.length, T = [];
+  for (let i = 0; i < n; i++) {
+    const a = path[Math.max(i - 1, 0)], b = path[Math.min(i + 1, n - 1)];
+    const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+    T.push([dx / l, dy / l]);
+  }
+  const N = T.map(t => [-t[1], t[0]]);
+  const hw = path.map((_, i) => maxhw * profile(i / (n - 1)));
+  const off = (i, k) => [path[i][0] + N[i][0] * hw[i] * k, path[i][1] + N[i][1] * hw[i] * k];
+  const items = [];
+
+  if (wings && n >= 14) {
+    const ia = Math.floor(n * .3), ib = Math.floor(n * .52);
+    const a = off(ia, .7), b = off(ib, .7), mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const Lw = Math.min(unit * .3, n * step * .5), m = (ia + ib) >> 1, nm = N[m], dm = T[m];
+    const tip = (base, out, fwd) => [base[0] + nm[0] * Lw * out + dm[0] * Lw * fwd, base[1] + nm[1] * Lw * out + dm[1] * Lw * fwd];
+    const t1 = tip(a, .7, -.9), t2 = tip(mid, 1, -.15), t3 = tip(b, .6, .5);
+    const sc = (p, q) => { const mm = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; return [mid[0] + (mm[0] - mid[0]) * .62, mid[1] + (mm[1] - mid[1]) * .62]; };
+    items.push({ k: "poly", pts: [a, t1, sc(t1, t2), t2, sc(t2, t3), t3, b], fill: pal.wing, line: pal.line, w: 2 });
+    for (const [base, t] of [[a, t1], [mid, t2], [b, t3]]) items.push({ k: "line", pts: [base, t], line: pal.line, w: 1.5 });
+  }
+
+  for (let i = 2; i < n - 3; i += 2) {
+    const size = hw[i] * (.7 + .6 * rng()) * .9;
+    const e0 = [path[i][0] - N[i][0] * hw[i] * .7, path[i][1] - N[i][1] * hw[i] * .7];
+    const e1 = [path[i + 1][0] - N[i + 1][0] * hw[i + 1] * .7, path[i + 1][1] - N[i + 1][1] * hw[i + 1] * .7];
+    const mx = (path[i][0] + path[i + 1][0]) / 2 - N[i][0] * (hw[i] + size * .9) - T[i][0] * size * .7;
+    const my = (path[i][1] + path[i + 1][1]) / 2 - N[i][1] * (hw[i] + size * .9) - T[i][1] * size * .7;
+    items.push({ k: "poly", pts: [e0, [mx, my], e1], fill: pal.spike, line: pal.line, w: 1.5 });
+  }
+
+  const left = path.map((_, i) => off(i, 1)), right = path.map((_, i) => off(i, -1));
+  items.push({ k: "poly", pts: [...left, ...right.slice().reverse()], fill: pal.body, line: pal.line, w: 2 });
+  items.push({ k: "poly", pts: [...path.map((_, i) => off(i, .4)), ...path.map((_, i) => off(i, -.4)).reverse()], fill: pal.belly, line: "", w: 1 });
+  for (let i = 1; i < n - 1; i += 2) items.push({ k: "line", pts: [off(i, .4), off(i, -.4)], line: pal.line, w: 1 });
+  items.push(...buildHead(path[n - 1], T[n - 1], maxhw * 1.15, pal));
+  return items;
+}
+
+function buildScene(text, seed, wings, W, H, wrap) {
+  const words = text.toUpperCase().split(/\s+/).map(w => [...w].filter(c => LETTERS[c])).filter(w => w.length);
+  if (!words.length) return [];
+  const gap = .45, sp = WIDTH[" "] + 2 * gap;
+  const wwidth = w => w.reduce((s, c) => s + wOf(c), 0) + gap * (w.length - 1);
+  const lwidth = line => line.reduce((s, w) => s + wwidth(w), 0) + sp * (line.length - 1);
+  const pack = maxw => {
+    const lines = [[]]; let cur = 0;
+    for (const w of words) {
+      const ww = wwidth(w), last = lines[lines.length - 1];
+      if (!last.length) { last.push(w); cur = ww; }
+      else if (wrap && cur + sp + ww > maxw) { lines.push([w]); cur = ww; }
+      else { last.push(w); cur += sp + ww; }
+    }
+    return lines;
+  };
+  const lineGap = 1.45;
+  let lines, unit;
+  if (wrap) {
+    unit = H * .6;
+    for (;;) {
+      lines = pack(W * .9 / unit);
+      const fits = Math.max(...words.map(wwidth)) * unit <= W * .9 && ((lines.length - 1) * lineGap + 1) * unit <= H * .9;
+      if (fits || unit < 10) break;
+      unit *= .93;
+    }
+  } else {
+    lines = pack(0);
+    unit = Math.min(H * .6, W * .9 / lwidth(lines[0]));
+  }
+  const pitch = unit * lineGap, top = (H - ((lines.length - 1) * pitch + unit)) / 2;
+  const maxhw = unit * .065, step = unit * .035, baseHue = rngFor(seed)();
+  const items = []; let i = 0;
+  lines.forEach((line, li) => {
+    let x = (W - lwidth(line) * unit) / 2;
+    const y0 = top + li * pitch;
+    for (const word of line) {
+      for (const c of word) {
+        const w = wOf(c), h = baseHue + .11 * i;
+        const pal = { body: hexcol(h, .7, .5), line: hexcol(h, .8, .15), belly: hexcol(h + .04, .45, .85), spike: hexcol(h + .08, .7, .95), wing: hexcol(h + .08, .55, .55) };
+        LETTERS[c].forEach((stroke, si) => {
+          const rng = rngFor(`${seed}-${i}-${si}`);
+          const pts = stroke.map(([px, py]) => [x + px * w * unit, y0 + py * unit]);
+          const path = resample(chaikin(pts), step);
+          if (rng() < .5) path.reverse();
+          items.push(...buildDragon(path, rng, pal, unit, maxhw, step, wings));
+        });
+        x += (w + gap) * unit; i++;
+      }
+      x += (WIDTH[" "] + gap) * unit;
+    }
+  });
+  return items;
+}
+
+function toSVG(items, W, H) {
+  const ps = pts => pts.map(p => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ");
+  const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(W)}" height="${Math.round(H)}" viewBox="0 0 ${Math.round(W)} ${Math.round(H)}">`, `<rect width="100%" height="100%" fill="${BG}"/>`];
+  for (const it of items) {
+    if (it.k === "poly") out.push(`<polygon points="${ps(it.pts)}" fill="${it.fill}" stroke="${it.line || "none"}" stroke-width="${it.w}" stroke-linejoin="round"/>`);
+    else if (it.k === "line") out.push(`<polyline points="${ps(it.pts)}" fill="none" stroke="${it.line}" stroke-width="${it.w}" stroke-linecap="round"/>`);
+    else out.push(`<circle cx="${it.x.toFixed(1)}" cy="${it.y.toFixed(1)}" r="${it.r.toFixed(1)}" fill="${it.fill}" stroke="${it.line || "none"}"/>`);
+  }
+  out.push("</svg>");
+  return out.join("\n");
+}
+
+// ---- UI ----
+const $ = id => document.getElementById(id);
+const cv = $("cv"), ctx = cv.getContext("2d");
+let scene = [], size = [0, 0], queued = false;
+
+function draw() {
+  queued = false;
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (!W || !H) return;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = BG; ctx.fillRect(0, 0, W, H);
+  const seed = parseInt($("seed").value, 10) || 0;
+  scene = buildScene($("text").value, seed, $("wings").checked, W, H, $("wrap").checked);
+  size = [W, H];
+  ctx.lineJoin = "round"; ctx.lineCap = "round";
+  for (const it of scene) {
+    ctx.beginPath();
+    if (it.k === "oval") {
+      ctx.arc(it.x, it.y, it.r, 0, Math.PI * 2);
+      ctx.fillStyle = it.fill; ctx.fill();
+      if (it.line) { ctx.strokeStyle = it.line; ctx.lineWidth = 1; ctx.stroke(); }
+    } else {
+      it.pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
+      if (it.k === "poly") {
+        ctx.closePath(); ctx.fillStyle = it.fill; ctx.fill();
+        if (it.line) { ctx.strokeStyle = it.line; ctx.lineWidth = it.w; ctx.stroke(); }
+      } else { ctx.strokeStyle = it.line; ctx.lineWidth = it.w; ctx.stroke(); }
+    }
+  }
+}
+function schedule() { if (!queued) { queued = true; requestAnimationFrame(draw); } }
+
+["text", "seed", "wings", "wrap"].forEach(id => $(id).addEventListener("input", schedule));
+$("reroll").addEventListener("click", () => { $("seed").value = Math.floor(Math.random() * 100000); schedule(); });
+new ResizeObserver(schedule).observe($("stage"));
+schedule();
+
+// Optional SVG saving, shown only where the viewer allows downloads
+(async () => {
+  try {
+    const dl = await claude.use("downloads");
+    if (!dl) return;
+    $("save").hidden = false;
+    $("save").addEventListener("click", () => {
+      dl.save({ filename: "dragon-letters.svg", data: toSVG(scene, size[0], size[1]) }).catch(() => {});
+    });
+  } catch (e) { /* downloads unavailable */ }
+})();
+</script>
+</body>
+</html>
