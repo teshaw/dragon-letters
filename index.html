@@ -47,6 +47,9 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   <input id="text" type="text" value="DRAGON" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Text">
   <button id="reroll" class="primary">Reroll</button>
   <label>Seed <input id="seed" type="number" min="0" max="99999" value="1"></label>
+  <label>Colour
+    <select id="theme"><option value="rainbow">Rainbow</option><option value="fire">Fire</option><option value="ice">Ice</option><option value="jade">Jade</option><option value="shadow">Shadow</option></select>
+  </label>
   <label><input id="wings" type="checkbox" checked> Wings</label>
   <label><input id="wrap" type="checkbox"> Wrap text</label>
   <button id="save" hidden>Save SVG</button>
@@ -66,6 +69,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 
 <script>
 const BG = "#14110f";
+const LIGHT = [-.6, -.8]; // light comes from the upper left
 const LETTERS = {
   A: [[[0,1],[.5,0],[1,1]], [[.2,.65],[.8,.65]]],
   B: [[[0,1],[0,0],[.65,0],[.92,.24],[.65,.5],[0,.5]], [[.65,.5],[1,.75],[.65,1],[0,1]]],
@@ -109,6 +113,28 @@ function hexcol(h, s, v) {
   return "#" + [r, g, b].map(x => Math.round(x * 255).toString(16).padStart(2, "0")).join("");
 }
 
+function mix(a, b, t) {
+  const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), x = p(a), y = p(b);
+  return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0")).join("");
+}
+
+// tail/head colours blend along the body; belly is the highlight; line is the outline
+function makePalette(theme, i, baseHue) {
+  const h = baseHue + .11 * i, C = hexcol;
+  // v spreads letters across the theme's hue range, d across dark to light; both step evenly so neighbours differ
+  const v = (baseHue * 3 + i * .382) % 1, d = (i * .618 + .3) % 1, k = .72 + .5 * d;
+  const S = (hh, s, val) => C(hh, s, Math.min(1, val * k));
+  const T = {
+    rainbow: { tail: C(h, .7, .45), head: C(h + .05, .7, .62), belly: C(h + .04, .4, .92), spike: C(h + .08, .7, .95), wing: C(h + .08, .55, .55), line: C(h, .8, .15), eye: "#ffd23a" },
+    fire: { tail: S(-.01 + .14 * v, .92, .4), head: S(.03 + .14 * v, .88 - .2 * v, .72), belly: C(.12 + .03 * v, .5, 1), spike: C(.13, .9, 1), wing: S(-.01 + .14 * v, .85, .42), line: C(-.01 + .12 * v, .9, .12), eye: "#fff6a0" },
+    ice: { tail: S(.48 + .22 * v, .65, .5), head: S(.45 + .22 * v, .45, .88), belly: C(.45 + .22 * v, .15, 1), spike: C(.5, .12, 1), wing: S(.46 + .22 * v, .4, .72), line: C(.5 + .2 * v, .7, .2), eye: "#aef0ff" },
+    jade: { tail: S(.3 + .2 * v, .78, .4), head: S(.27 + .2 * v, .6, .75), belly: C(.13 + .03 * v, .45, .98), spike: C(.12, .8, .95), wing: S(.32 + .2 * v, .6, .45), line: C(.3 + .2 * v, .8, .1), eye: "#ffd23a" },
+    shadow: { tail: S(.68 + .2 * v, .55, .26), head: S(.71 + .2 * v, .5, .56), belly: C(.73 + .2 * v, .3, .9), spike: C(.78 + .2 * v, .6, .95), wing: S(.68 + .2 * v, .42, .36), line: C(.68 + .2 * v, .5, .32), eye: "#7dffb0" },
+  }[theme] || null;
+  const t = T || { tail: C(h, .7, .45), head: C(h + .05, .7, .62), belly: C(h + .04, .4, .92), spike: C(h + .08, .7, .95), wing: C(h + .08, .55, .55), line: C(h, .8, .15), eye: "#ffd23a" };
+  return { ...t, body: t.head, edge: mix(t.tail, t.line, .45), tailLight: mix(t.tail, t.belly, .4), headLight: mix(t.head, t.belly, .4) };
+}
+
 function chaikin(pts, n = 3) {
   for (let k = 0; k < n; k++) {
     const out = [pts[0]];
@@ -150,7 +176,7 @@ function buildHead(p, d, h, pal) {
   items.push({ k: "poly", pts: [...half.map(([x, y]) => W(x, -y)), W(1.85, 0), ...half.slice().reverse().map(([x, y]) => W(x, y))], fill: pal.body, line: pal.line, w: 2 });
   for (const s of [-1, 1]) {
     const e = W(.6, s * .32), n = W(1.65, s * .1);
-    items.push({ k: "oval", x: e[0], y: e[1], r: h * .13, fill: "#ffd23a", line: pal.line });
+    items.push({ k: "oval", x: e[0], y: e[1], r: h * .13, fill: pal.eye, line: pal.line });
     items.push({ k: "oval", x: e[0], y: e[1], r: h * .06, fill: "#000000", line: "" });
     items.push({ k: "oval", x: n[0], y: n[1], r: h * .05, fill: pal.line, line: "" });
   }
@@ -258,10 +284,23 @@ function buildDragon(path, rng, pal, unit, maxhw, step, opts) {
     items.push({ k: "poly", pts: [e0, [mx, my], e1], fill: pal.spike, line: pal.line, w: 1.5 });
   }
 
+  // Body: dark outline layer, then lighter bands that narrow to a highlight shifted toward the light,
+  // each coloured by position along the body (tail colour -> head colour)
   const left = path.map((_, i) => off(i, 1)), right = path.map((_, i) => off(i, -1));
-  items.push({ k: "poly", pts: [...left, ...right.slice().reverse()], fill: pal.body, line: pal.line, w: 2 });
-  items.push({ k: "poly", pts: [...path.map((_, i) => off(i, .4)), ...path.map((_, i) => off(i, -.4)).reverse()], fill: pal.belly, line: "", w: 1 });
-  for (let i = 1; i < n - 1; i += 2) items.push({ k: "line", pts: [off(i, .4), off(i, -.4)], line: pal.line, w: 1 });
+  items.push({ k: "poly", pts: [...left, ...right.slice().reverse()], fill: pal.edge, line: pal.line, w: 2 });
+  const lit = N.map(v => v[0] * LIGHT[0] + v[1] * LIGHT[1]); // -1..1: how much each normal faces the light
+  const band = (scale, shift, c0, c1) => {
+    const SEG = 6;
+    for (let s = 0; s < SEG; s++) {
+      const a = Math.floor(s * (n - 1) / SEG), b = Math.min(n - 1, Math.floor((s + 1) * (n - 1) / SEG) + 1), idx = [];
+      for (let i = a; i <= b; i++) idx.push(i);
+      items.push({ k: "poly", pts: [...idx.map(i => off(i, shift * lit[i] + scale)), ...idx.map(i => off(i, shift * lit[i] - scale)).reverse()], fill: mix(c0, c1, (s + .5) / SEG), line: "", w: 1 });
+    }
+  };
+  band(.84, 0, pal.tail, pal.head);
+  band(.56, .16, pal.tailLight, pal.headLight);
+  items.push({ k: "poly", pts: [...path.map((_, i) => off(i, .34 * lit[i] + .2)), ...path.map((_, i) => off(i, .34 * lit[i] - .2)).reverse()], fill: pal.belly, line: "", w: 1 });
+  for (let i = 1; i < n - 2; i += 2) items.push({ k: "line", pts: [off(i, .8), off(i + 1, 0), off(i, -.8)], line: pal.line + "66", w: 1 });
   items.push(...buildHead(path[n - 1], T[n - 1], maxhw * 1.15, pal));
   return items;
 }
@@ -304,8 +343,7 @@ function buildScene(text, seed, opts, W, H, wrap) {
     const y0 = top + li * pitch;
     for (const word of line) {
       for (const c of word) {
-        const w = wOf(c), h = baseHue + .11 * i;
-        const pal = { body: hexcol(h, .7, .5), line: hexcol(h, .8, .15), belly: hexcol(h + .04, .45, .85), spike: hexcol(h + .08, .7, .95), wing: hexcol(h + .08, .55, .55) };
+        const w = wOf(c), pal = makePalette(opts.theme, i, baseHue);
         LETTERS[c].forEach((stroke, si) => {
           const rng = rngFor(`${seed}-${i}-${si}`);
           const pts = stroke.map(([px, py]) => [x + px * w * unit, y0 + py * unit]);
@@ -329,7 +367,10 @@ function toSVG(items, W, H) {
       const op = it.fill.length === 9 ? ` fill-opacity="${(parseInt(it.fill.slice(7), 16) / 255).toFixed(2)}"` : "";
       out.push(`<polygon points="${ps(it.pts)}" fill="${it.fill.slice(0, 7)}"${op} stroke="${it.line || "none"}" stroke-width="${it.w}" stroke-linejoin="round"/>`);
     }
-    else if (it.k === "line") out.push(`<polyline points="${ps(it.pts)}" fill="none" stroke="${it.line}" stroke-width="${it.w}" stroke-linecap="round"/>`);
+    else if (it.k === "line") {
+      const op = it.line.length === 9 ? ` stroke-opacity="${(parseInt(it.line.slice(7), 16) / 255).toFixed(2)}"` : "";
+      out.push(`<polyline points="${ps(it.pts)}" fill="none" stroke="${it.line.slice(0, 7)}"${op} stroke-width="${it.w}" stroke-linecap="round"/>`);
+    }
     else out.push(`<circle cx="${it.x.toFixed(1)}" cy="${it.y.toFixed(1)}" r="${it.r.toFixed(1)}" fill="${it.fill}" stroke="${it.line || "none"}"/>`);
   }
   out.push("</svg>");
@@ -349,7 +390,7 @@ function draw() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = BG; ctx.fillRect(0, 0, W, H);
   const seed = parseInt($("seed").value, 10) || 0;
-  const opts = { wings: $("wings").checked, style: $("wstyle").value, pos: $("wpos").value / 100, size: $("wsize").value / 100, sweep: $("wsweep").value * Math.PI / 180, side: $("wside").value };
+  const opts = { theme: $("theme").value, wings: $("wings").checked, style: $("wstyle").value, pos: $("wpos").value / 100, size: $("wsize").value / 100, sweep: $("wsweep").value * Math.PI / 180, side: $("wside").value };
   $("wingbar").classList.toggle("off", !opts.wings);
   for (const el of $("wingbar").querySelectorAll("select,input")) el.disabled = !opts.wings;
   scene = buildScene($("text").value, seed, opts, W, H, $("wrap").checked);
@@ -372,7 +413,7 @@ function draw() {
 }
 function schedule() { if (!queued) { queued = true; requestAnimationFrame(draw); } }
 
-["text", "seed", "wings", "wrap", "wstyle", "wpos", "wsize", "wsweep", "wside"].forEach(id => $(id).addEventListener("input", schedule));
+["text", "seed", "theme", "wings", "wrap", "wstyle", "wpos", "wsize", "wsweep", "wside"].forEach(id => $(id).addEventListener("input", schedule));
 $("reroll").addEventListener("click", () => { $("seed").value = Math.floor(Math.random() * 100000); schedule(); });
 new ResizeObserver(schedule).observe($("stage"));
 schedule();
