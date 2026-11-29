@@ -370,16 +370,20 @@ $("reroll").addEventListener("click", () => { $("seed").value = Math.floor(Math.
 new ResizeObserver(schedule).observe($("stage"));
 schedule();
 
-// Optional SVG saving, shown only where the viewer allows downloads
+// SVG saving: Claude's download capability when hosted there, a normal browser download elsewhere
 (async () => {
-  try {
-    const dl = await claude.use("downloads");
-    if (!dl) return;
-    $("save").hidden = false;
-    $("save").addEventListener("click", () => {
-      dl.save({ filename: "dragon-letters.svg", data: toSVG(scene, size[0], size[1]) }).catch(() => {});
-    });
-  } catch (e) { /* downloads unavailable */ }
+  let dl = null;
+  try { dl = await claude.use("downloads"); } catch (e) { /* not hosted in Claude */ }
+  if (dl || typeof claude === "undefined") $("save").hidden = false;
+  $("save").addEventListener("click", () => {
+    const svg = toSVG(scene, size[0], size[1]);
+    if (dl) { dl.save({ filename: "dragon-letters.svg", data: svg }).catch(() => {}); return; }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+    a.download = "dragon-letters.svg";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
 })();
 </script>
 </body>
