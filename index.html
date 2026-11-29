@@ -161,29 +161,36 @@ function buildHead(p, d, h, pal) {
 // body's local frame at its own point on that stretch, so they bend with the curve.
 function buildWings(path, T, N, hw, n, pal, unit, step, o) {
   const items = [];
-  const ia = Math.max(1, n * (o.pos - .12)), ib = Math.min(n - 3, n * (o.pos + .12));
+  const hs = o.style === "feather" ? .12 : .09; // bat and fan anchor on a shorter stretch, so bends affect both sides less
+  const ia = Math.max(1, n * (o.pos - hs)), ib = Math.min(n - 3, n * (o.pos + hs));
   if (ib - ia < 2) return items;
   const Lw0 = Math.min(unit * .32, n * step * .5) * o.size;
   const cs = Math.cos(o.sweep), sn = Math.sin(o.sweep);
   const lerp = (a, b, w) => a + (b - a) * w;
   const sides = o.side === "both" ? [1, -1] : o.side === "left" ? [1] : [-1];
   for (const s of sides) {
-    // On the inside of a bend a wing would run into the body, so it shrinks; on the outside it opens out a little.
-    const Ta = T[Math.floor(ia)], Tb = T[Math.floor(ib)];
-    const inner = s * Math.atan2(Ta[0] * Tb[1] - Ta[1] * Tb[0], Ta[0] * Tb[0] + Ta[1] * Tb[1]);
-    const Lw = o.style === "feather" ? Lw0 : Lw0 * (inner > 0 ? Math.max(.4, 1 - .5 * inner) : Math.min(1.25, 1 - .2 * inner));
-    const k = o.style === "feather" ? .5 : 1; // how far directions are pulled to the wing's centre frame
+    const Lw = Lw0;
+    const chord = o.style !== "feather"; // bat and fan are built on the straight chord of their stretch, so both sides are mirror images
+    const k = .5; // feathers: how far directions are pulled to the wing's centre frame
     const fc = (ia + ib) / 2;
     const at = (f, A) => { const i0 = Math.floor(f), i1 = Math.min(i0 + 1, n - 1), w = f - i0; return [lerp(A[i0][0], A[i1][0], w), lerp(A[i0][1], A[i1][1], w)]; };
+    const Ca = at(ia, path), Cb = at(ib, path), cl = Math.hypot(Cb[0] - Ca[0], Cb[1] - Ca[1]) || 1;
+    const Tc = [(Cb[0] - Ca[0]) / cl, (Cb[1] - Ca[1]) / cl], Nc = [-Tc[1], Tc[0]];
     const pt = (u, out, fwd) => {
       // anchor on the body at f; directions are blended toward the wing centre so tight bends don't tear the wing
       const f = ia + u * (ib - ia), g = f + (fc - f) * k;
-      const P = at(f, path), Nn = at(g, N), Tt = at(g, T);
+      const P = chord ? [lerp(Ca[0], Cb[0], u), lerp(Ca[1], Cb[1], u)] : at(f, path);
+      const Nn = chord ? Nc : at(g, N), Tt = chord ? Tc : at(g, T);
       const i0 = Math.floor(f), i1 = Math.min(i0 + 1, n - 1), h = lerp(hw[i0], hw[i1], f - i0) * .7;
       const o2 = out * cs + fwd * sn, f2 = -out * sn + fwd * cs;
       return [P[0] + Nn[0] * s * (h + Lw * o2) + Tt[0] * Lw * f2, P[1] + Nn[1] * s * (h + Lw * o2) + Tt[1] * Lw * f2];
     };
-    const root = u => pt(u, 0, 0);
+    // root(u) is the point on the real body edge; the membrane attaches there even though the wing itself is built on the chord
+    const root = u => {
+      if (!chord) return pt(u, 0, 0);
+      const f = ia + u * (ib - ia), P = at(f, path), Nn = at(f, N), i0 = Math.floor(f), i1 = Math.min(i0 + 1, n - 1), h = lerp(hw[i0], hw[i1], f - i0) * .7;
+      return [P[0] + Nn[0] * s * h, P[1] + Nn[1] * s * h];
+    };
     const line = (pts, w = 1.5) => items.push({ k: "line", pts, line: pal.line, w });
     const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
     const leaf = (b, tip, wid, fill, ribs = []) => {
@@ -214,15 +221,15 @@ function buildWings(path, T, N, hw, n, pal, unit, step, o) {
       items.push({ k: "poly", pts, fill: pal.wing, line: pal.line, w: 2 });
       tips.forEach((t, k) => line([root(k / M), t], 1.2));
     } else {
-      const sh = pt(.9, .05, 0), el = pt(1, .5, .12), wr = pt(.9, .85, -.1);
+      const sh = root(.9), el = pt(1, .5, .12), wr = pt(.9, .85, -.1);
       const f1 = pt(.85, 1, -.45), f2 = pt(.5, .95, -.85), f3 = pt(.15, .7, -1.05), rr = root(0), c = pt(.45, .1, -.05);
-      const arc = (p, q) => { // concave scalloped edge between two fingertips
-        const m = mid(p, q), cp = [c[0] + (m[0] - c[0]) * .5, c[1] + (m[1] - c[1]) * .5];
+      const arc = (p, q) => { // scalloped edge that dips toward the wrist, so it stays between the finger bones
+        const m = mid(p, q), cp = [m[0] + (wr[0] - m[0]) * .4, m[1] + (wr[1] - m[1]) * .4];
         return [.2, .4, .6, .8].map(t => [(1 - t) * (1 - t) * p[0] + 2 * (1 - t) * t * cp[0] + t * t * q[0], (1 - t) * (1 - t) * p[1] + 2 * (1 - t) * t * cp[1] + t * t * q[1]]);
       };
       items.push({ k: "poly", pts: [sh, el, wr, f1, ...arc(f1, f2), f2, ...arc(f2, f3), f3, ...arc(f3, rr), rr, root(.25), root(.5), root(.75)], fill: pal.wing, line: pal.line, w: 2 });
       line([sh, el, wr], 2.5);
-      for (const f of [f1, f2, f3]) line([wr, f], 1.5);
+      [f1, f2, f3].forEach((f, i) => line([wr, f], 1.9 - i * .3));
     }
   }
   return items;
