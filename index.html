@@ -50,6 +50,9 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   <label>Colour
     <select id="theme"><option value="rainbow">Rainbow</option><option value="fire">Fire</option><option value="ice">Ice</option><option value="jade">Jade</option><option value="shadow">Shadow</option></select>
   </label>
+  <label>Breath
+    <select id="breath"><option value="off">Off</option><option value="smoke">Smoke</option><option value="fire" selected>Smoke &amp; flames</option></select>
+  </label>
   <label><input id="wings" type="checkbox" checked> Wings</label>
   <label><input id="wrap" type="checkbox"> Wrap text</label>
   <button id="save" hidden>Save SVG</button>
@@ -302,6 +305,7 @@ function buildDragon(path, rng, pal, unit, maxhw, step, opts) {
   items.push({ k: "poly", pts: [...path.map((_, i) => off(i, .34 * lit[i] + .2)), ...path.map((_, i) => off(i, .34 * lit[i] - .2)).reverse()], fill: pal.belly, line: "", w: 1 });
   for (let i = 1; i < n - 2; i += 2) items.push({ k: "line", pts: [off(i, .8), off(i + 1, 0), off(i, -.8)], line: pal.line + "66", w: 1 });
   items.push(...buildHead(path[n - 1], T[n - 1], maxhw * 1.15, pal));
+  items.push({ k: "head", x: path[n - 1][0], y: path[n - 1][1], dx: T[n - 1][0], dy: T[n - 1][1], h: maxhw * 1.15 }); // used by the breath animation
   return items;
 }
 
@@ -356,7 +360,10 @@ function buildScene(text, seed, opts, W, H, wrap) {
       x += (WIDTH[" "] + gap) * unit;
     }
   });
-  return items;
+  const heads = items.filter(it => it.k === "head");
+  const scene = items.filter(it => it.k !== "head");
+  scene.heads = heads;
+  return scene;
 }
 
 function toSVG(items, W, H) {
@@ -411,7 +418,79 @@ function draw() {
     }
   }
 }
-function schedule() { if (!queued) { queued = true; requestAnimationFrame(draw); } }
+function schedule() { if (!queued) { queued = true; requestAnimationFrame(() => { draw(); afterDraw(); }); } }
+
+// ---- Breath: smoke puffs and occasional flames, drawn over a snapshot of the static scene ----
+const bg = document.createElement("canvas");
+let raf = 0, last = 0, parts = [], hs = [];
+const rnd = (a, b) => a + Math.random() * (b - a);
+const FL = [[255, 240, 170], [255, 165, 45], [225, 65, 15], [100, 25, 10]];
+function flameColor(u) {
+  const x = Math.min(.999, u) * 3, i = Math.floor(x), f = x - i;
+  return FL[i].map((v, k) => Math.round(v + (FL[i + 1][k] - v) * f));
+}
+function puff(h) {
+  const s = Math.random() < .5 ? -1 : 1, nx = -h.dy, ny = h.dx, sp = h.h * rnd(1.2, 2.2);
+  parts.push({ k: 0, x: h.x + h.dx * h.h * 1.65 + nx * s * h.h * .1, y: h.y + h.dy * h.h * 1.65 + ny * s * h.h * .1,
+    vx: h.dx * sp + nx * s * sp * .3 + rnd(-4, 4), vy: h.dy * sp - h.h * rnd(.5, 1), t: 0, life: rnd(1.8, 3), r0: h.h * .12, r1: h.h * rnd(.5, .85) });
+}
+function flame(h) {
+  const a = rnd(-.25, .25), c = Math.cos(a), s = Math.sin(a), dx = h.dx * c - h.dy * s, dy = h.dx * s + h.dy * c, sp = h.h * rnd(5, 9);
+  parts.push({ k: 1, x: h.x + h.dx * h.h * 1.85, y: h.y + h.dy * h.h * 1.85, vx: dx * sp, vy: dy * sp - h.h, t: 0, life: rnd(.35, .7), r0: h.h * .25, r1: h.h * rnd(.7, 1) });
+}
+function tick(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  const sc = cv.width / cv.clientWidth;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(bg, 0, 0);
+  ctx.setTransform(sc, 0, 0, sc, 0, 0);
+  for (const h of hs) {
+    if (parts.length > 500) break;
+    if (h.flameT > 0) { h.flameT -= dt; h.acc += dt * 70; while (h.acc >= 1) { h.acc--; flame(h); } }
+    else {
+      h.nextFlame -= dt;
+      if (h.nextFlame <= 0) { h.flameT = rnd(1, 1.6); h.nextFlame = rnd(7, 16); }
+      h.sm -= dt;
+      if (h.sm <= 0) { puff(h); h.sm = rnd(1.4, 3.4); }
+    }
+  }
+  for (const p of parts) {
+    p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt;
+    const drag = Math.max(0, 1 - (p.k ? .9 : .6) * dt); p.vx *= drag; p.vy *= drag;
+  }
+  parts = parts.filter(p => p.t < p.life);
+  for (const p of parts) if (!p.k) {
+    const u = p.t / p.life;
+    ctx.fillStyle = `rgba(205,205,212,${(.3 * (1 - u) * Math.min(1, u * 6)).toFixed(3)})`;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r0 + (p.r1 - p.r0) * u, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalCompositeOperation = "lighter";
+  for (const p of parts) if (p.k) {
+    const u = p.t / p.life, g = flameColor(u);
+    ctx.fillStyle = `rgba(${g[0]},${g[1]},${g[2]},${(.5 * (1 - u)).toFixed(3)})`;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r0 + (p.r1 - p.r0) * u, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalCompositeOperation = "source-over";
+  raf = requestAnimationFrame(tick);
+}
+function startAnim() {
+  cancelAnimationFrame(raf);
+  if (!bg.width) return;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(bg, 0, 0);
+  const mode = $("breath").value;
+  if (mode === "off" || !scene.heads || !scene.heads.length) return;
+  parts = [];
+  hs = scene.heads.map(h => ({ ...h, sm: rnd(.3, 2.5), nextFlame: mode === "fire" ? rnd(3, 12) : Infinity, flameT: 0, acc: 0 }));
+  last = performance.now();
+  raf = requestAnimationFrame(tick);
+}
+function afterDraw() {
+  if (!cv.clientWidth) return;
+  bg.width = cv.width; bg.height = cv.height;
+  bg.getContext("2d").drawImage(cv, 0, 0);
+  startAnim();
+}
+if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) $("breath").value = "off";
+$("breath").addEventListener("input", startAnim);
 
 ["text", "seed", "theme", "wings", "wrap", "wstyle", "wpos", "wsize", "wsweep", "wside"].forEach(id => $(id).addEventListener("input", schedule));
 $("reroll").addEventListener("click", () => { $("seed").value = Math.floor(Math.random() * 100000); schedule(); });
