@@ -432,7 +432,7 @@ function flameColor(u) {
 function puff(h) {
   const s = Math.random() < .5 ? -1 : 1, nx = -h.dy, ny = h.dx, sp = h.h * rnd(1.2, 2.2);
   parts.push({ k: 0, x: h.x + h.dx * h.h * 1.65 + nx * s * h.h * .1, y: h.y + h.dy * h.h * 1.65 + ny * s * h.h * .1,
-    vx: h.dx * sp + nx * s * sp * .3 + rnd(-4, 4), vy: h.dy * sp - h.h * rnd(.5, 1), t: 0, life: rnd(1.8, 3), r0: h.h * .12, r1: h.h * rnd(.5, .85) });
+    vx: h.dx * sp + nx * s * sp * .3 + rnd(-4, 4), vy: h.dy * sp - h.h * rnd(.5, 1), t: 0, life: rnd(2.2, 3.6), r0: h.h * .18, r1: h.h * rnd(.85, 1.35) });
 }
 function flame(h) {
   const a = rnd(-.25, .25), c = Math.cos(a), s = Math.sin(a), dx = h.dx * c - h.dy * s, dy = h.dx * s + h.dy * c, sp = h.h * rnd(5, 9);
@@ -450,7 +450,7 @@ function tick(now) {
       h.nextFlame -= dt;
       if (h.nextFlame <= 0) { h.flameT = rnd(1, 1.6); h.nextFlame = rnd(7, 16); }
       h.sm -= dt;
-      if (h.sm <= 0) { puff(h); h.sm = rnd(1.4, 3.4); }
+      if (h.sm <= 0) { puff(h); puff(h); h.sm = rnd(1.2, 2.8); }
     }
   }
   for (const p of parts) {
@@ -460,7 +460,7 @@ function tick(now) {
   parts = parts.filter(p => p.t < p.life);
   for (const p of parts) if (!p.k) {
     const u = p.t / p.life;
-    ctx.fillStyle = `rgba(205,205,212,${(.3 * (1 - u) * Math.min(1, u * 6)).toFixed(3)})`;
+    ctx.fillStyle = `rgba(222,222,230,${(.55 * (1 - u) * Math.min(1, u * 5)).toFixed(3)})`;
     ctx.beginPath(); ctx.arc(p.x, p.y, p.r0 + (p.r1 - p.r0) * u, 0, Math.PI * 2); ctx.fill();
   }
   ctx.globalCompositeOperation = "lighter";
