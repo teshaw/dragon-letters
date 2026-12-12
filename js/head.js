@@ -105,7 +105,7 @@ function ear(shape, s, pal) {
 // in head units; eye: [x, y] of one eye; eyeR: eye size; nostril: [x, y]; brow: a heavy brow ridge; spurs: jaw spurs.
 export const HEADS = {
   classic:  { outline: [[-.34, 0], [-.3, .3], [-.18, .52], [-.02, .6], [.25, .64], [.55, .55], [.85, .4], [1.25, .3], [1.62, .25], [1.86, .16], [1.95, 0]], eye: [.6, .36], eyeR: 1, nostril: [1.72, .11], brow: true, spurs: true, horn: 0 },
-  serpent:  { outline: [[-.3, 0], [-.26, .24], [-.12, .36], [.2, .38], [.7, .3], [1.3, .2], [1.85, .1], [2.15, 0]], eye: [.55, .29], eyeR: .85, nostril: [2, .07], brow: false, spurs: false, horn: 0.05 },
+  serpent:  { outline: [[-.3, 0], [-.28, .3], [-.14, .46], [.15, .5], [.6, .44], [1.2, .32], [1.75, .2], [2.1, .08], [2.2, 0]], eye: [.5, .36], eyeR: .95, nostril: [2.05, .1], brow: false, spurs: false, horn: 0.05 },
   wyvern:   { outline: [[-.3, 0], [-.26, .36], [-.06, .56], [.3, .56], [.75, .4], [1.3, .26], [1.8, .16], [2.1, 0]], eye: [.6, .34], eyeR: 1, nostril: [1.95, .09], brow: true, spurs: true, horn: 0.1 },
   naga:     { outline: [[-.26, 0], [-.2, .34], [.04, .5], [.4, .5], [.8, .4], [1.15, .3], [1.4, 0]], eye: [.5, .38], eyeR: 1.2, nostril: [1.28, .1], brow: false, spurs: false, horn: 0.1 },
   wyrm:     { outline: [[-.3, 0], [-.3, .5], [-.1, .7], [.4, .72], [.9, .62], [1.3, .5], [1.5, .2], [1.55, 0]], eye: [.62, .4], eyeR: .9, nostril: [1.38, .14], brow: false, spurs: true, horn: -0.05 },
