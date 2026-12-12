@@ -18,13 +18,14 @@ const ell = (P, cx, cy, rx, ry, n = 16) => Array.from({ length: n }, (_, j) => {
 const egg = (P, cx, cy, rx, ry) => Array.from({ length: 18 }, (_, j) => { const a = Math.PI * 2 * j / 18, s = Math.sin(a); return P(cx + rx * Math.cos(a) * (1 + .15 * s), cy + ry * s); });
 const rotAbout = (pts, c, a) => pts.map(([x, y]) => [c[0] + (x - c[0]) * Math.cos(a) - (y - c[1]) * Math.sin(a), c[1] + (x - c[0]) * Math.sin(a) + (y - c[1]) * Math.cos(a)]);
 
-// chevron scale marks across a stone block (x0..x1, y0..y1 in glyph units), the same skin mark the dragons wear
-function scaleMarks(P, x0, y0, x1, y1, pal, u) {
-  const rows = Math.max(2, Math.round((y1 - y0) * u / Math.max(4, u * .09))), cols = Math.max(2, Math.round((x1 - x0) * u / Math.max(4, u * .09)));
-  const out = [], col = pal.line + "66", dy = (y1 - y0) / rows, dx = (x1 - x0) / cols;
-  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-    const x = x0 + (c + (r % 2) * .5) * dx, y = y0 + r * dy;
-    out.push(line([P(x, y + dy * .5), P(x + dx * .5, y + dy), P(x + dx, y + dy * .5)], col, 1)); // a shallow chevron
+// brickwork joints over a stone block (x0..x1, y0..y1 in glyph units): level courses, with each course's joints
+// offset by half a brick from the one below, and a dark, thin joint line in the outline colour
+function brick(P, x0, y0, x1, y1, pal, u, rh = .14) {
+  const out = [], col = pal.line + "99", bw = rh * 1.6, lw = Math.max(.8, u * .012);
+  for (let r = 0, y = y0; y < y1 - .001; r++, y += rh) {
+    const yb = Math.min(y + rh, y1);
+    if (y > y0) out.push(line([P(x0, y), P(x1, y)], col, lw)); // course line
+    for (let x = x0 + (r % 2) * bw / 2; x < x1; x += bw) if (x > x0 + .01) out.push(line([P(x, y), P(x, yb)], col, lw)); // head joints
   }
   return out;
 }
@@ -251,7 +252,7 @@ export const PROPS = {
   }),
 
   // "_" a stone ledge
-  "_": prop(.8, (P, u, pal) => [...solid([P(0, .88), P(1, .88), P(1, 1), P(0, 1)], mix(pal.tail, pal.belly, .35), pal, u, 1.6), ...scaleMarks(P, .06, .9, .94, .98, pal, u)]),
+  "_": prop(.8, (P, u, pal) => [...solid([P(0, .88), P(1, .88), P(1, 1), P(0, 1)], mix(pal.tail, pal.belly, .35), pal, u, 1.6), ...brick(P, 0, .88, 1, 1, pal, u, .06)]),
 
   // "/" a spear, rising to the right
   "/": prop(.5, (P, u, pal) => [line([P(.12, .98), P(.8, .14)], WOOD, Math.max(1.6, u * .05)), ...solid([P(.74, .18), P(.94, .02), P(.84, .26)], "#c9d3dc", pal, u, 1.1)]),
@@ -263,6 +264,7 @@ export const PROPS = {
   "|": prop(.25, (P, u, pal) => [
     ...solid([P(.16, 0), P(.84, 0), P(.84, .08), P(.16, .08)], mix(pal.tail, pal.belly, .4), pal, u, 1),
     ...solid([P(.28, .08), P(.72, .08), P(.7, .92), P(.3, .92)], mix(pal.tail, pal.belly, .3), pal, u, 1),
+    ...brick(P, .3, .08, .7, .92, pal, u, .17),
     ...solid([P(.14, .92), P(.86, .92), P(.86, 1), P(.14, 1)], mix(pal.tail, pal.belly, .4), pal, u, 1),
   ]),
 
@@ -288,11 +290,11 @@ export const PROPS = {
 // A treasure-style stone tower for "[" (and mirrored for "]"): battlements on top, a slit window
 function tower(P, u, pal, mirror) {
   const m = x => mirror ? 1 - x : x, Q = (x, y) => P(m(x), y), stone = mix(pal.tail, pal.belly, .35), out = [];
-  out.push(...solid([Q(.04, .14), Q(.98, .14), Q(.98, 1.02), Q(.04, 1.02)], stone, pal, u, 1.6));
-  out.push(...scaleMarks(Q, .1, .2, .92, .6, pal, u)); // scale marks on the stone
-  for (const x0 of [.04, .4, .72]) out.push(...solid([Q(x0, 0), Q(x0 + .22, 0), Q(x0 + .22, .14), Q(x0, .14)], stone, pal, u, 1.4)); // merlons
-  out.push({ k: "poly", pts: [Q(.4, .34), Q(.5, .34), Q(.5, .52), Q(.4, .52)], fill: "#1b1714", line: pal.line, w: 1 }); // window
-  out.push(line([Q(.12, .7), Q(.78, .7)], pal.line + "88", 1));
+  // one outline with three merlons cut into the top: up the left side, along the battlements, down the right
+  const wall = [Q(.04, 1.02), Q(.04, 0), Q(.26, 0), Q(.26, .14), Q(.4, .14), Q(.4, 0), Q(.62, 0), Q(.62, .14), Q(.76, .14), Q(.76, 0), Q(.98, 0), Q(.98, 1.02)];
+  out.push(...solid(wall, stone, pal, u, 1.6));
+  out.push(...brick(Q, .04, .14, .98, 1, pal, u, .16)); // coursed brickwork under the battlements
+  out.push({ k: "poly", pts: [Q(.42, .4), Q(.56, .4), Q(.56, .56), Q(.42, .56)], fill: "#1b1714", line: pal.line, w: 1.2 }); // arrow slit
   return out;
 }
 

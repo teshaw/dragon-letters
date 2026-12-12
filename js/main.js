@@ -32,7 +32,8 @@ function draw() {
     hornShape: horn === "none" ? "swept" : horn, horns: horn === "none" ? 0 : +$("horns").value, hornSize: $("hornsize").value / 100, ears: $("ears").value,
     tailFin: $("tailfin").value, crest: $("crest").value, belly: $("belly").value, neck: $("neck").value / 100 };
   showRelevant(opts);
-  scene = buildScene($("text").value, seed, { ...opts, preview }, W, H, "auto");
+  const wrapMode = { auto: "auto", on: true, off: false }[$("wrap").value] ?? "auto";
+  scene = buildScene($("text").value, seed, { ...opts, preview }, W, H, wrapMode);
   scene.live = scene.parts.heads.length <= LIVE_MAX;
   size = [W, H];
   const lo = bgLow.getContext("2d"), hi = bgHigh.getContext("2d"), sx = cv.width / W, sy = cv.height / H;
