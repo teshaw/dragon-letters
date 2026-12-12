@@ -6,12 +6,13 @@ import { buildDragon } from "./dragon.js";
 import { legItems } from "./legs.js";
 import { PROPS } from "./props.js";
 import { bodyOf } from "./bodies.js";
-import { BG, MANUSCRIPT } from "./color.js";
-import { manuscriptItems } from "./manuscript.js";
+import { BG } from "./color.js";
+import { manuscriptItems, manuscriptPage } from "./manuscript.js";
 
 // wrap: true / false, or "auto" to wrap only when that makes the letters noticeably bigger than one long line
 export function buildScene(text, seed, opts, W, H, wrap = "auto") {
-  const bg = opts.lettering === "manuscript" ? MANUSCRIPT.bg : BG; // the page colour, read by the canvas and by export
+  // manuscript style: the page and its ornament take their colours from the theme; otherwise the plain background
+  const page = opts.lettering === "manuscript" ? manuscriptPage(opts.theme, seed, opts.custom) : null, bg = page ? page.bg : BG;
   const words = text.toUpperCase().split(/\s+/).map(w => [...w].filter(c => LETTERS[c] || (!opts.noProps && PROPS[c]))).filter(w => w.length);
   if (!words.length) { const e = []; e.parts = { below: [], above: [], legs: [], heads: [], props: [] }; e.bg = bg; return e; }
   const gap = .45, tightGap = .04, sp = WIDTH[" "] + 2 * gap;
@@ -100,7 +101,7 @@ export function buildScene(text, seed, opts, W, H, wrap = "auto") {
   });
   if (opts.lettering === "manuscript") {
     const rows = lines.map((line, li) => ({ x0: (W - lwidth(line) * unit) / 2, w: lwidth(line) * unit, y0: top + li * pitch }));
-    items.push(...manuscriptItems({ W, H, unit, top, pitch, rows, starts }));
+    items.push(...manuscriptItems({ W, H, unit, top, pitch, rows, starts, page }));
   }
   // Layers, back to front: wing membranes | legs (animated) | bodies and static props | moving props | heads (animated).
   // `scene` itself is the flat rest-pose list, used for export.
