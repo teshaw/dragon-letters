@@ -20,7 +20,10 @@ function draw() {
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
   bgLow.width = bgHigh.width = cv.width; bgLow.height = bgHigh.height = cv.height;
   const seed = parseInt($("seed").value, 10) || 0;
-  const opts = { body: $("bodystyle").value, theme: $("theme").value, wings: $("wings").checked, style: $("wstyle").value, pos: $("wpos").value / 100, size: $("wsize").value / 100, sweep: $("wsweep").value * Math.PI / 180, side: $("wside").value, scales: $("scales").value, density: +$("density").value };
+  const opts = { body: $("bodystyle").value, theme: $("theme").value, wings: $("wings").checked, style: $("wstyle").value, pos: $("wpos").value / 100, size: $("wsize").value / 100, sweep: $("wsweep").value * Math.PI / 180, side: $("wside").value, scales: $("scales").value, density: +$("density").value,
+    hornShape: $("hornshape").value, horns: +$("horns").value, hornSize: $("hornsize").value / 100, ears: $("ears").value,
+    tailFin: $("tailfin").value, crest: $("crest").value, belly: $("belly").value, neck: $("neck").value / 100 };
+  $("hornshape").disabled = $("hornsize").disabled = opts.horns === 0;
   $("density").disabled = opts.scales === "none";
   $("wingbar").classList.toggle("off", !opts.wings);
   for (const el of $("wingbar").querySelectorAll("select,input")) el.disabled = !opts.wings;
@@ -34,7 +37,7 @@ function draw() {
 }
 function schedule() { if (!queued) { queued = true; requestAnimationFrame(draw); } }
 
-["text", "seed", "bodystyle", "theme", "wings", "wrap", "wstyle", "wpos", "wsize", "wsweep", "wside", "scales", "density"].forEach(id => $(id).addEventListener("input", schedule));
+["text", "seed", "bodystyle", "theme", "wings", "wrap", "wstyle", "wpos", "wsize", "wsweep", "wside", "scales", "density", "hornshape", "horns", "hornsize", "ears", "tailfin", "crest", "belly", "neck"].forEach(id => $(id).addEventListener("input", schedule));
 $("reroll").addEventListener("click", () => { $("seed").value = Math.floor(Math.random() * 100000); schedule(); });
 new ResizeObserver(schedule).observe($("stage"));
 schedule();

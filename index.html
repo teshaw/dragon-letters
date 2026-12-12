@@ -34,6 +34,28 @@
   </label>
   <label>Density <input id="density" type="range" min="1" max="10" value="2"></label>
 </div>
+<div class="bar" id="anatomybar">
+  <label>Horns
+    <select id="hornshape"><option value="swept">Swept</option><option value="curved">Curved</option><option value="straight">Straight</option><option value="ram">Ram</option><option value="antler">Antler</option></select>
+  </label>
+  <label>Count
+    <select id="horns"><option value="0">0</option><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option><option value="6">6</option></select>
+  </label>
+  <label>Horn size <input id="hornsize" type="range" min="40" max="200" value="100"></label>
+  <label>Ears
+    <select id="ears"><option value="none">None</option><option value="pointed">Pointed</option><option value="round">Round</option><option value="frill">Frilled</option><option value="long">Long</option></select>
+  </label>
+  <label>Tail
+    <select id="tailfin"><option value="none">Plain</option><option value="spade">Spade</option><option value="fan">Fan</option><option value="tuft">Tuft</option><option value="finned">Finned</option></select>
+  </label>
+  <label>Back
+    <select id="crest"><option value="auto">Auto</option><option value="none">None</option><option value="spikes">Spikes</option><option value="plates">Plates</option><option value="hooks">Hooks</option><option value="sail">Sail</option><option value="mane">Mane</option></select>
+  </label>
+  <label>Belly
+    <select id="belly"><option value="smooth">Smooth</option><option value="plates">Plates</option><option value="fine">Fine plates</option><option value="rings">Rings</option></select>
+  </label>
+  <label>Neck <input id="neck" type="range" min="30" max="110" value="60"></label>
+</div>
 <div class="bar" id="wingbar">
   <label>Wing style
     <select id="wstyle"><option value="bat">Bat</option><option value="feather">Feathered</option><option value="fan">Fan</option></select>
