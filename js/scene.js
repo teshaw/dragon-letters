@@ -9,8 +9,36 @@ import { bodyOf } from "./bodies.js";
 import { manuscriptItems, manuscriptPage } from "./manuscript.js";
 import { backgroundItems } from "./backgrounds.js";
 
-// wrap: true / false, or "auto" to wrap only when that makes the letters noticeably bigger than one long line
+// Fits the drawing inside the window. The letter layout alone can leave dragon parts (wings, horns, tails) past the edge,
+// and a single wide letter on a narrow screen can be wider than the page, so the measured extent is checked after the
+// build and the size reduced until everything sits inside the window with a margin. The background scene is not measured.
 export function buildScene(text, seed, opts, W, H, wrap = "auto") {
+  let scene = layoutScene(text, seed, opts, W, H, wrap, Infinity);
+  const mg = Math.max(8, .03 * Math.min(W, H)); // margin to the window edge, a little more than a live sway needs
+  for (let pass = 0; pass < 4 && scene.unit && scene.extent; pass++) {
+    const e = scene.extent, cx = W / 2, cy = H / 2;
+    // the layout is centred on the window, so the extent is measured from the centre on each side
+    const f = Math.min(1, (cx - mg) / Math.max(cx - e.x0, e.x1 - cx, 1e-6), (cy - mg) / Math.max(cy - e.y0, e.y1 - cy, 1e-6));
+    if (f >= .995) break;
+    scene = layoutScene(text, seed, opts, W, H, wrap, scene.unit * f * .98);
+  }
+  return scene;
+}
+
+// The bounds of a list of shapes (poly / line points; oval centre and radius)
+function extentOf(items) {
+  const e = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+  const add = (x, y) => { e.x0 = Math.min(e.x0, x); e.y0 = Math.min(e.y0, y); e.x1 = Math.max(e.x1, x); e.y1 = Math.max(e.y1, y); };
+  for (const it of items) {
+    if (it.k === "oval") { add(it.x - it.r, it.y - it.r); add(it.x + it.r, it.y + it.r); }
+    else if (it.pts) for (const [x, y] of it.pts) add(x, y);
+  }
+  return e;
+}
+
+// wrap: true / false, or "auto" to wrap only when that makes the letters noticeably bigger than one long line.
+// cap: the largest letter height allowed (used by buildScene to shrink a drawing that does not fit).
+function layoutScene(text, seed, opts, W, H, wrap, cap) {
   // a background scene (backgrounds.js) sets the page colour and its own shapes; otherwise manuscript style uses the
   // theme page colour; otherwise the plain background. Manuscript ornament is drawn on top either way.
   const scenery = backgroundItems(opts.background, W, H, seed);
@@ -65,7 +93,7 @@ export function buildScene(text, seed, opts, W, H, wrap = "auto") {
     layout = oneLine();
     if (words.length > 1) { const w = wrapped(); if (w.unit > layout.unit * 1.15) layout = w; }
   } else layout = wrap ? wrapped() : oneLine();
-  const { lines, unit } = layout;
+  const { lines, unit: fitUnit } = layout, unit = Math.min(fitUnit, cap);
   const pitch = unit * lineGap, top = (H - ((lines.length - 1) * pitch + unit)) / 2;
   const maxhw = unit * bodyOf(opts.body).girth, step = unit * .035, baseHue = rngFor(seed)();
   // Level of detail: long texts have far more shapes, so fine detail is dropped to keep redraws quick. A preview (while a
@@ -115,6 +143,9 @@ export function buildScene(text, seed, opts, W, H, wrap = "auto") {
   const scene = [...below, ...legs.flatMap(g => legItems(g.spec, 0)), ...above, ...propRest, ...heads.flatMap(g => g.items)];
   scene.parts = { below, above, legs, heads, props };
   scene.bg = bg;
+  scene.unit = unit;
+  const bgSet = new Set(scenery ? scenery.items : []);
+  scene.extent = extentOf(scene.filter(it => !bgSet.has(it)));
   return scene;
 }
 
