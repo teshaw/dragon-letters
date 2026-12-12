@@ -30,7 +30,7 @@ function draw() {
   const wings = $("wstyle").value, horn = $("hornshape").value;
   const opts = { body: currentBody(), headShape: $("headtype").value, theme: currentTheme(), custom: customColours(), wings: wings !== "none", style: wings, pos: $("wpos").value / 100, size: $("wsize").value / 100, sweep: $("wsweep").value * Math.PI / 180, side: $("wside").value, scales: $("scales").value, density: +$("density").value,
     hornShape: horn === "none" ? "swept" : horn, horns: horn === "none" ? 0 : +$("horns").value, hornSize: $("hornsize").value / 100, ears: $("ears").value,
-    lettering: $("lettering").value, tailFin: $("tailfin").value, crest: $("crest").value, belly: $("belly").value, neck: $("neck").value / 100 };
+    lettering: $("lettering").value, background: $("background").value, tailFin: $("tailfin").value, crest: $("crest").value, belly: $("belly").value, neck: $("neck").value / 100 };
   showRelevant(opts);
   const wrapMode = { auto: "auto", on: true, off: false }[$("wrap").value] ?? "auto";
   scene = buildScene($("text").value, seed, { ...opts, preview, noProps: $("nopunct").checked }, W, H, wrapMode);
