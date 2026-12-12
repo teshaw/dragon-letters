@@ -20,7 +20,8 @@ function draw() {
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
   bgLow.width = bgHigh.width = cv.width; bgLow.height = bgHigh.height = cv.height;
   const seed = parseInt($("seed").value, 10) || 0;
-  const opts = { body: $("bodystyle").value, theme: $("theme").value, wings: $("wings").checked, style: $("wstyle").value, pos: $("wpos").value / 100, size: $("wsize").value / 100, sweep: $("wsweep").value * Math.PI / 180, side: $("wside").value };
+  const opts = { body: $("bodystyle").value, theme: $("theme").value, wings: $("wings").checked, style: $("wstyle").value, pos: $("wpos").value / 100, size: $("wsize").value / 100, sweep: $("wsweep").value * Math.PI / 180, side: $("wside").value, scales: $("scales").value, density: +$("density").value };
+  $("density").disabled = opts.scales === "none";
   $("wingbar").classList.toggle("off", !opts.wings);
   for (const el of $("wingbar").querySelectorAll("select,input")) el.disabled = !opts.wings;
   scene = buildScene($("text").value, seed, opts, W, H, $("wrap").checked);
@@ -33,7 +34,7 @@ function draw() {
 }
 function schedule() { if (!queued) { queued = true; requestAnimationFrame(draw); } }
 
-["text", "seed", "bodystyle", "theme", "wings", "wrap", "wstyle", "wpos", "wsize", "wsweep", "wside"].forEach(id => $(id).addEventListener("input", schedule));
+["text", "seed", "bodystyle", "theme", "wings", "wrap", "wstyle", "wpos", "wsize", "wsweep", "wside", "scales", "density"].forEach(id => $(id).addEventListener("input", schedule));
 $("reroll").addEventListener("click", () => { $("seed").value = Math.floor(Math.random() * 100000); schedule(); });
 new ResizeObserver(schedule).observe($("stage"));
 schedule();

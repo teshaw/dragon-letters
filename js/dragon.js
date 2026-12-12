@@ -3,6 +3,7 @@ import { wisp } from "./geometry.js";
 import { buildHead } from "./head.js";
 import { LEGS, legSpecs } from "./legs.js";
 import { buildWings } from "./wings.js";
+import { buildScales } from "./scales.js";
 
 const LIGHT = [-.6, -.8]; // light comes from the upper left
 
@@ -60,7 +61,8 @@ export function buildDragon(path, rng, pal, unit, maxhw, step, opts) {
   band(.84, 0, pal.tail, pal.head);
   band(.56, .16, pal.tailLight, pal.headLight);
   items.push({ k: "poly", pts: [...path.map((_, i) => off(i, .34 * lit[i] + .2)), ...path.map((_, i) => off(i, .34 * lit[i] - .2)).reverse()], fill: pal.belly, line: "", w: 1 });
-  for (let i = 1; i < n - 2; i += 2) items.push({ k: "line", pts: [off(i, .8), off(i + 1, 0), off(i, -.8)], line: pal.line + "66", w: 1 });
+  // Scales come after every other rng use, so switching scale style doesn't reshuffle spikes, legs or mane
+  items.push(...buildScales({ path, N, hw, lit, n, step, maxhw, pal, light: LIGHT }, opts.scales ?? "chevron", opts.density ?? 2, rng));
   const hh = maxhw * 1.15, hp = path[n - 1];
   items.push({ k: "group", kind: "head", x: hp[0], y: hp[1], dx: T[n - 1][0], dy: T[n - 1][1], h: hh,
     pivot: [hp[0] - T[n - 1][0] * hh * .25, hp[1] - T[n - 1][1] * hh * .25], items: buildHead(hp, T[n - 1], hh, pal, opts.body) });
