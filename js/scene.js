@@ -4,10 +4,12 @@ import { makePalette } from "./color.js";
 import { chaikin, resample } from "./geometry.js";
 import { buildDragon } from "./dragon.js";
 import { legItems } from "./legs.js";
+import { TREASURE } from "./treasure.js";
+import { bodyOf } from "./bodies.js";
 
 // wrap: true / false, or "auto" to wrap only when that makes the letters noticeably bigger than one long line
 export function buildScene(text, seed, opts, W, H, wrap = "auto") {
-  const words = text.toUpperCase().split(/\s+/).map(w => [...w].filter(c => LETTERS[c])).filter(w => w.length);
+  const words = text.toUpperCase().split(/\s+/).map(w => [...w].filter(c => LETTERS[c] || TREASURE[c])).filter(w => w.length);
   if (!words.length) { const e = []; e.parts = { below: [], above: [], legs: [], heads: [] }; return e; }
   const gap = .45, sp = WIDTH[" "] + 2 * gap;
   const wwidth = w => w.reduce((s, c) => s + wOf(c), 0) + gap * (w.length - 1);
@@ -41,7 +43,11 @@ export function buildScene(text, seed, opts, W, H, wrap = "auto") {
   } else layout = wrap ? wrapped() : oneLine();
   const { lines, unit } = layout;
   const pitch = unit * lineGap, top = (H - ((lines.length - 1) * pitch + unit)) / 2;
-  const maxhw = unit * ({ eastern: .05, drake: .072 }[opts.body] || .065), step = unit * .035, baseHue = rngFor(seed)();
+  const maxhw = unit * bodyOf(opts.body).girth, step = unit * .035, baseHue = rngFor(seed)();
+  // Level of detail: long texts have far more shapes, so fine detail is dropped to keep redraws quick. A preview (while a
+  // control is being dragged) drops one level more.
+  const count = words.reduce((s, w) => s + w.filter(c => LETTERS[c]).length, 0);
+  const lod = Math.min(2, (opts.lod ?? (count > 24 ? 2 : count > 10 ? 1 : 0)) + (opts.preview ? 1 : 0));
   const items = []; let i = 0;
   lines.forEach((line, li) => {
     let x = (W - lwidth(line) * unit) / 2;
@@ -49,12 +55,17 @@ export function buildScene(text, seed, opts, W, H, wrap = "auto") {
     for (const word of line) {
       for (const c of word) {
         const w = wOf(c), pal = makePalette(opts.theme, i, baseHue, opts.custom);
+        if (TREASURE[c]) { // punctuation: a hoard item, not a dragon
+          const x0 = x;
+          items.push(...TREASURE[c].draw((gx, gy) => [x0 + gx * w * unit, y0 + gy * unit], pal).map(it => ({ ...it, z: 1 })));
+          x += (w + gap) * unit; i++; continue;
+        }
         LETTERS[c].forEach((stroke, si) => {
           const rng = rngFor(`${seed}-${i}-${si}`);
           const pts = stroke.map(([px, py]) => [x + px * w * unit, y0 + py * unit]);
           const path = resample(chaikin(pts), step);
           if (rng() < .5) path.reverse();
-          items.push(...buildDragon(path, rng, pal, unit, maxhw, step, opts));
+          items.push(...buildDragon(path, `${seed}-${i}-${si}`, pal, unit, maxhw, step, { ...opts, lod }));
         });
         x += (w + gap) * unit; i++;
       }

@@ -10,9 +10,11 @@
 <header class="bar">
   <input id="text" type="text" value="DRAGON" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Text">
   <button id="reroll" class="primary">Reroll</button>
-  <label>Body
-    <select id="bodystyle"><option value="serpent">Serpent</option><option value="drake">Four-legged</option><option value="wyvern">Two-legged</option><option value="eastern">Eastern</option></select>
-  </label>
+  <div class="bodypick">
+    <span class="lbl">Body</span>
+    <div id="bodies" class="presets" role="radiogroup" aria-label="Body"></div>
+    <span id="bodydesc" class="hint" aria-live="polite"></span>
+  </div>
   <div id="themes" class="themes" role="radiogroup" aria-label="Colour theme"></div>
   <button id="customize" aria-expanded="false" aria-controls="panel">Customize</button>
   <button id="save" hidden aria-haspopup="dialog">Save…</button>
@@ -58,7 +60,7 @@
       <label>Scales
         <select id="scales"><option value="none">None</option><option value="chevron">Chevrons</option><option value="overlap" selected>Overlapping</option><option value="diamond">Diamond</option><option value="round">Round</option><option value="organic">Organic</option></select>
       </label>
-      <label data-show="scales">Density <input id="density" type="range" min="1" max="10" value="2"></label>
+      <label data-show="scales">Density <input id="density" type="range" min="1" max="5" value="2"></label>
     </details>
     <details open>
       <summary>Wings</summary>

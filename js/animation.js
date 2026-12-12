@@ -29,10 +29,10 @@ export function createAnimator(ctx, layers, getSettings) {
     const sc = cv.width / cv.clientWidth;
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(layers.low, 0, 0);
     ctx.setTransform(sc, 0, 0, sc, 0, 0);
-    for (const g of scene.parts.legs) paintItems(ctx, legItems(g.spec, moving ? t : 0));
+    if (scene.live) for (const g of scene.parts.legs) paintItems(ctx, legItems(g.spec, moving ? t : 0));
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(layers.high, 0, 0);
     ctx.setTransform(sc, 0, 0, sc, 0, 0);
-    scene.parts.heads.forEach((g, k) => {
+    if (scene.live) scene.parts.heads.forEach((g, k) => {
       ctx.save();
       ctx.translate(g.pivot[0], g.pivot[1]); ctx.rotate(moving && hs[k] ? hs[k].angle : 0); ctx.translate(-g.pivot[0], -g.pivot[1]);
       paintItems(ctx, g.items);

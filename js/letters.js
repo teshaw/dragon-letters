@@ -1,4 +1,5 @@
 import { flattenPath } from "./geometry.js";
+import { TREASURE } from "./treasure.js";
 
 // Letter skeletons. Each letter is a list of strokes (one dragon per stroke), written as SVG-style paths in a unit box:
 // x runs 0..1 across the letter (scaled by its width), y runs 0..1 from top to bottom. Supported commands (absolute only):
@@ -37,4 +38,4 @@ const PATHS = {
 };
 export const LETTERS = Object.fromEntries(Object.entries(PATHS).map(([c, strokes]) => [c, strokes.map(d => flattenPath(d))]));
 export const WIDTH = { I: .25, J: .6, L: .7, M: 1.1, W: 1.2, " ": .5 };
-export const wOf = c => WIDTH[c] ?? .8;
+export const wOf = c => TREASURE[c]?.w ?? WIDTH[c] ?? .8;
