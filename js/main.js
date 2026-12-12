@@ -4,6 +4,7 @@ import { buildScene, themePreview } from "./scene.js";
 import { paintItems } from "./paint.js";
 import { createAnimator } from "./animation.js";
 import { FORMATS, PRO_GATING, locked, pixelSize, exportImage } from "./export.js";
+import { BODIES, bodyOf, bodyIcon } from "./bodies.js";
 
 const $ = id => document.getElementById(id);
 const cv = $("cv"), ctx = cv.getContext("2d");
@@ -23,7 +24,7 @@ function draw() {
   bgLow.width = bgHigh.width = cv.width; bgLow.height = bgHigh.height = cv.height;
   const seed = parseInt($("seed").value, 10) || 0;
   const wings = $("wstyle").value, horn = $("hornshape").value;
-  const opts = { body: $("bodystyle").value, theme: currentTheme(), custom: customColours(), wings: wings !== "none", style: wings, pos: $("wpos").value / 100, size: $("wsize").value / 100, sweep: $("wsweep").value * Math.PI / 180, side: $("wside").value, scales: $("scales").value, density: +$("density").value,
+  const opts = { body: currentBody(), theme: currentTheme(), custom: customColours(), wings: wings !== "none", style: wings, pos: $("wpos").value / 100, size: $("wsize").value / 100, sweep: $("wsweep").value * Math.PI / 180, side: $("wside").value, scales: $("scales").value, density: +$("density").value,
     hornShape: horn === "none" ? "swept" : horn, horns: horn === "none" ? 0 : +$("horns").value, hornSize: $("hornsize").value / 100, ears: $("ears").value,
     tailFin: $("tailfin").value, crest: $("crest").value, belly: $("belly").value, neck: $("neck").value / 100 };
   showRelevant(opts);
@@ -41,6 +42,7 @@ function schedule() { if (!queued) { queued = true; requestAnimationFrame(draw);
 function showRelevant(opts) {
   const show = { horns: opts.horns > 0, wings: opts.wings, scales: opts.scales !== "none", custom: opts.theme === "custom" };
   updateSwatches(opts);
+  $("bodydesc").textContent = bodyOf(opts.body).desc;
   for (const el of document.querySelectorAll("[data-show]")) el.hidden = !show[el.dataset.show];
 }
 
@@ -104,6 +106,39 @@ themesEl.addEventListener("change", () => {
   if (currentTheme() === "custom") { setPanel(true); $("customcolours").open = true; }
 });
 for (const id of ["cbody", "caccent", "ceye", "cvary"]) $(id).addEventListener("input", saveColours);
+
+// Body presets: a chip per body with a small schematic of its legs; the selected one's description shows beside them
+const BODY_STORE = "dragon-letters.body";
+const bodiesEl = $("bodies");
+const groups = {};
+for (const [id, B] of Object.entries(BODIES)) (groups[B.group] ||= []).push([id, B]);
+for (const [group, list] of Object.entries(groups)) {
+  const heading = document.createElement("span");
+  heading.className = "grp"; heading.textContent = group; bodiesEl.appendChild(heading);
+  for (const [id, B] of list) {
+    const label = document.createElement("label");
+    label.title = B.desc;
+    label.innerHTML = `<input type="radio" name="body" value="${id}"><span class="ic">${bodyIcon(id)}</span><span class="nm">${B.name}</span>`;
+    bodiesEl.appendChild(label);
+  }
+}
+const currentBody = () => (bodiesEl.querySelector("input:checked") || {}).value || "serpent";
+{
+  let saved = null;
+  try { saved = localStorage.getItem(BODY_STORE); } catch (e) { /* storage unavailable */ }
+  const input = bodiesEl.querySelector(`input[value="${BODIES[saved] ? saved : "serpent"}"]`);
+  input.checked = true;
+}
+// Picking a body also sets the skin that suits it (scale style and density); the Skin controls can change them after
+function applyBodySkin() {
+  const B = bodyOf(currentBody());
+  $("scales").value = B.scales; $("density").value = B.density;
+}
+bodiesEl.addEventListener("change", () => {
+  try { localStorage.setItem(BODY_STORE, currentBody()); } catch (e) { /* storage unavailable */ }
+  applyBodySkin(); schedule();
+});
+applyBodySkin();
 
 // Saving: a dialog with PNG sizes, SVG and a transparent-background option. High-resolution formats are marked "pro"
 // in export.js; while PRO_GATING is off they're free and unlabelled.

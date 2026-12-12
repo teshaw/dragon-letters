@@ -2,11 +2,10 @@ import { mix } from "./color.js";
 
 // Legs: thigh sweeps out and back, shin forward, a fan of claws at the foot.
 // legSpecs fixes the pose of each leg; legItems turns a spec into shapes for a moment in time t (t = 0 is at rest).
-export const LEGS = { drake: [.74, .26], wyvern: [.3], eastern: [.72, .28] };
-export function legSpecs(path, T, N, hw, n, pal, maxhw, rng, u, kind) {
-  const i = Math.max(1, Math.min(n - 2, Math.round(u * (n - 1)))), L = maxhw * (kind === "eastern" ? 2.4 : 3.2), base = rng() * 6.28;
+export function legSpecs(path, T, N, hw, n, pal, maxhw, rng, u, B) {
+  const i = Math.max(1, Math.min(n - 2, Math.round(u * (n - 1)))), L = maxhw * B.legLen, base = rng() * 6.28;
   return [1, -1].map(s => ({
-    pal, maxhw, kind, ph: base + (s > 0 ? 0 : Math.PI), claws: kind === "eastern" ? 4 : 3,
+    pal, maxhw, ph: base + (s > 0 ? 0 : Math.PI), claws: B.claws,
     R: [path[i][0] + N[i][0] * s * hw[i] * .7, path[i][1] + N[i][1] * s * hw[i] * .7],
     n: [N[i][0] * s, N[i][1] * s], t: T[i],
     a1: .55 + rng() * .25, a2: .5 + rng() * .3, L1: L * (.5 + rng() * .1), L2: L * (.42 + rng() * .1),

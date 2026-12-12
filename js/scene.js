@@ -4,6 +4,7 @@ import { makePalette } from "./color.js";
 import { chaikin, resample } from "./geometry.js";
 import { buildDragon } from "./dragon.js";
 import { legItems } from "./legs.js";
+import { bodyOf } from "./bodies.js";
 
 // wrap: true / false, or "auto" to wrap only when that makes the letters noticeably bigger than one long line
 export function buildScene(text, seed, opts, W, H, wrap = "auto") {
@@ -41,7 +42,7 @@ export function buildScene(text, seed, opts, W, H, wrap = "auto") {
   } else layout = wrap ? wrapped() : oneLine();
   const { lines, unit } = layout;
   const pitch = unit * lineGap, top = (H - ((lines.length - 1) * pitch + unit)) / 2;
-  const maxhw = unit * ({ eastern: .05, drake: .072 }[opts.body] || .065), step = unit * .035, baseHue = rngFor(seed)();
+  const maxhw = unit * bodyOf(opts.body).girth, step = unit * .035, baseHue = rngFor(seed)();
   const items = []; let i = 0;
   lines.forEach((line, li) => {
     let x = (W - lwidth(line) * unit) / 2;
@@ -54,7 +55,7 @@ export function buildScene(text, seed, opts, W, H, wrap = "auto") {
           const pts = stroke.map(([px, py]) => [x + px * w * unit, y0 + py * unit]);
           const path = resample(chaikin(pts), step);
           if (rng() < .5) path.reverse();
-          items.push(...buildDragon(path, rng, pal, unit, maxhw, step, opts));
+          items.push(...buildDragon(path, `${seed}-${i}-${si}`, pal, unit, maxhw, step, opts));
         });
         x += (w + gap) * unit; i++;
       }

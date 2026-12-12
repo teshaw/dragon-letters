@@ -133,7 +133,7 @@ export function buildHead(p, d, h, pal, a) {
     items.push({ k: "oval", x: no[0], y: no[1], r: Math.max(1, h * .045), fill: pal.line, line: "" });
   }
   items.push(...over);
-  if (a.body === "eastern") for (const s of [-1, 1]) for (const [len, wd] of [[1, .16], [.65, .12]]) // long flowing whiskers
+  if (a.whiskers) for (const s of [-1, 1]) for (const [len, wd] of [[1, .16], [.65, .12]]) // long flowing whiskers
     items.push(wisp(W(1.5, s * .14), W(1.1, s * (.7 * len + .2)), W(-.1, s * 1.9 * len), W(-1.7 * len, s * (1.1 * len + .3)), h * wd, pal.spike + "e0"));
   return items;
 }
