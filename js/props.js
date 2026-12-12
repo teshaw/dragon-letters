@@ -105,12 +105,18 @@ export const PROPS = {
     (P, u, pal, ph, t) => { const g = P(.5, .9), s = .5 + .5 * Math.sin(ph + t * 3); return [line([P(.5 - .06, .86 + .02 * s), P(.5 + .06, .86 - .02 * s)], "#ffffffcc", 1.2), oval(P(.42, .84), Math.max(.8, u * .012 * s), "#ffffffcc")].filter(Boolean); }),
 
   // "?" a crooked wizard staff, with a speckled dragon egg as the dot; the egg wobbles
+  // a question mark drawn as a staff hook: an arc over the top, a curl down into the stem, the egg as the dot
   "?": prop(.42, (P, u, pal) => {
-    const crook = []; for (let j = 0; j <= 12; j++) { const a = Math.PI + Math.PI * j / 12; crook.push(P(.66 + .16 * Math.cos(a), .24 + .17 * Math.sin(a))); }
-    return [line([P(.5, .82), P(.5, .2)], WOOD, Math.max(1.8, u * .05)), line(crook, WOOD, Math.max(1.8, u * .05)), line([P(.5, .82), P(.5, .2)], WOOD_DARK, 1)];
+    const hook = []; // arc from the left, over the top, round to the right, then into the stem
+    for (let j = 0; j <= 16; j++) { const a = Math.PI - Math.PI * 1.1 * j / 16; hook.push([.5 + .22 * Math.cos(a), .3 - .2 * Math.sin(a)]); }
+    const curl = bez(hook[hook.length - 1], [.74, .5], [.5, .56], 8).slice(1);
+    const stem = [[.5, .56], [.5, .8]];
+    const path = [...hook, ...curl, ...stem].map(([x, y]) => P(x, y));
+    const lw = Math.max(2, u * .06);
+    return [line(path, pal.line, lw + 1.6), line(path, WOOD, lw), line(path, WOOD_DARK, 1)];
   }, (P, u, pal, ph, t) => {
-    const c = P(.5, .9), a = .12 * Math.sin(ph + t * 2.4), body = rotAbout(egg(P, .5, .9, .19, .13), c, a);
-    return [...solid(body, mix(pal.spike, "#fff3d0", .35), pal, u, 1), ...[[.44, .86], [.55, .9], [.5, .96]].map(([x, y]) => oval(rotAbout([P(x, y)], c, a)[0], Math.max(.8, u * .012), pal.line + "aa"))];
+    const c = P(.5, .93), a = .12 * Math.sin(ph + t * 2.4), body = rotAbout(egg(P, .5, .93, .1, .08), c, a);
+    return [...solid(body, mix(pal.spike, "#fff3d0", .35), pal, u, 1), oval(rotAbout([P(.48, .91)], c, a)[0], Math.max(.7, u * .01), pal.line + "aa")];
   }),
 
   // ":" two dragon eggs, stacked; each wobbles on its own

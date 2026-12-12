@@ -77,6 +77,36 @@ customize.addEventListener("click", () => setPanel(panel.hidden));
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !panel.hidden && !$("savedlg").open) { setPanel(false); customize.focus(); } });
 try { if (localStorage.getItem("dragon-letters.panel") === "1") setPanel(true); } catch (e) { /* storage unavailable */ }
 $("reroll").addEventListener("click", () => { $("seed").value = Math.floor(Math.random() * 100000); schedule(); });
+
+// Text snippets: saved in localStorage (a list of strings, newest first). Cookies were rejected: they travel with every
+// request and hold about 4 KB, which is far too little for a list of texts.
+const SNIP_KEY = "dragon-letters.snippets";
+const snippets = () => { try { const v = JSON.parse(localStorage.getItem(SNIP_KEY) || "[]"); return Array.isArray(v) ? v.filter(s => typeof s === "string") : []; } catch (e) { return []; } };
+const putSnippets = list => { try { localStorage.setItem(SNIP_KEY, JSON.stringify(list.slice(0, 50))); return true; } catch (e) { return false; } };
+function renderSnippets(select = "") {
+  const list = snippets(), sel = $("snips");
+  sel.replaceChildren(new Option("Snippets…", ""), ...list.map(s => new Option(s.length > 40 ? s.slice(0, 39) + "…" : s, s)));
+  sel.value = list.includes(select) ? select : "";
+  $("snipdel").hidden = !sel.value;
+}
+$("snipsave").addEventListener("click", () => {
+  const t = $("text").value.trim();
+  if (!t) return;
+  putSnippets([t, ...snippets().filter(s => s !== t)]);
+  renderSnippets(t);
+});
+$("snips").addEventListener("change", () => {
+  $("text").value = $("snips").value;
+  $("snipdel").hidden = !$("snips").value;
+  if ($("snips").value) schedule();
+});
+$("snipdel").addEventListener("click", () => {
+  const t = $("snips").value;
+  if (!t) return;
+  putSnippets(snippets().filter(s => s !== t));
+  renderSnippets();
+});
+renderSnippets();
 new ResizeObserver(schedule).observe($("stage"));
 schedule();
 if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) $("anim").value = "still";
