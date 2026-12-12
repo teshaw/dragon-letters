@@ -80,6 +80,17 @@ export function buildTailFin(b, style) {
   const S = maxhw, tip = path[0], back = [-T[0][0], -T[0][1]], side = N[0];
   const X = (a, c) => [tip[0] + back[0] * a * S + side[0] * c * S, tip[1] + back[1] * a * S + side[1] * c * S];
   const finFill = pal.wing, lite = mix(pal.wing, pal.belly, .35);
+  // A collar: the tail widens smoothly from the body into the fin's root, so the fin grows out of the tail instead of
+  // sitting on its point. It runs from the tip back along the tail and fades to nothing at k.
+  if (style === "spade" || style === "fan" || style === "tuft") {
+    const k = Math.max(3, Math.round(n * .16)), L = [], R = [];
+    for (let i = 0; i <= k; i++) {
+      const f = Math.pow(1 - i / k, 1.6), add = maxhw * .75 * f, nn = N[i], p = path[i];
+      L.push([p[0] + nn[0] * (hw[i] + add), p[1] + nn[1] * (hw[i] + add)]);
+      R.push([p[0] - nn[0] * (hw[i] + add), p[1] - nn[1] * (hw[i] + add)]);
+    }
+    items.push({ k: "poly", pts: [...L, ...R.reverse()], fill: finFill, line: pal.line, w: 1.2 });
+  }
   if (style === "spade") { // heart-shaped spade, point outward, lobes wrapping the tail tip
     const pts = [], inner = [];
     for (let j = 0; j <= 32; j++) {

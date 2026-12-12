@@ -3,12 +3,15 @@ import { BG, THEMES, THEME_NAMES, CUSTOM_DEFAULT, mix } from "./color.js";
 import { buildScene, themePreview } from "./scene.js";
 import { paintItems } from "./paint.js";
 import { createAnimator } from "./animation.js";
+import { legItems } from "./legs.js";
 import { FORMATS, PRO_GATING, locked, pixelSize, exportImage } from "./export.js";
 import { BODIES, bodyOf, bodyIcon } from "./bodies.js";
 
 const $ = id => document.getElementById(id);
 const cv = $("cv"), ctx = cv.getContext("2d");
-let scene = [], size = [0, 0], queued = false;
+let scene = [], size = [0, 0], queued = false, preview = false, settleT = 0, lastMs = 0;
+// Above this many dragons the legs and heads are painted into the static layers instead of redrawn every frame
+const LIVE_MAX = 24;
 // Two cached layers (back: background and wing membranes; front: bodies with their wing roots) so the legs and heads can be redrawn live between and above them
 const bgLow = document.createElement("canvas"), bgHigh = document.createElement("canvas");
 // Animation: still | idle (sway, no breath) | smoke | fire
@@ -18,25 +21,40 @@ const restartAnim = () => animator.start();
 
 function draw() {
   queued = false;
+  const t0 = performance.now();
   const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
   if (!W || !H) return;
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
   bgLow.width = bgHigh.width = cv.width; bgLow.height = bgHigh.height = cv.height;
   const seed = parseInt($("seed").value, 10) || 0;
   const wings = $("wstyle").value, horn = $("hornshape").value;
-  const opts = { body: currentBody(), theme: currentTheme(), custom: customColours(), wings: wings !== "none", style: wings, pos: $("wpos").value / 100, size: $("wsize").value / 100, sweep: $("wsweep").value * Math.PI / 180, side: $("wside").value, scales: $("scales").value, density: +$("density").value,
+  const opts = { body: currentBody(), headShape: $("headtype").value, theme: currentTheme(), custom: customColours(), wings: wings !== "none", style: wings, pos: $("wpos").value / 100, size: $("wsize").value / 100, sweep: $("wsweep").value * Math.PI / 180, side: $("wside").value, scales: $("scales").value, density: +$("density").value,
     hornShape: horn === "none" ? "swept" : horn, horns: horn === "none" ? 0 : +$("horns").value, hornSize: $("hornsize").value / 100, ears: $("ears").value,
     tailFin: $("tailfin").value, crest: $("crest").value, belly: $("belly").value, neck: $("neck").value / 100 };
   showRelevant(opts);
-  scene = buildScene($("text").value, seed, opts, W, H, "auto");
+  scene = buildScene($("text").value, seed, { ...opts, preview }, W, H, "auto");
+  scene.live = scene.parts.heads.length <= LIVE_MAX;
   size = [W, H];
   const lo = bgLow.getContext("2d"), hi = bgHigh.getContext("2d"), sx = cv.width / W, sy = cv.height / H;
   lo.setTransform(sx, 0, 0, sy, 0, 0); hi.setTransform(sx, 0, 0, sy, 0, 0);
   lo.fillStyle = BG; lo.fillRect(0, 0, W, H);
   paintItems(lo, scene.parts.below); paintItems(hi, scene.parts.above);
+  if (!scene.live) { // static: the rest pose of legs and heads goes into the layers, so only smoke moves
+    for (const g of scene.parts.legs) paintItems(lo, legItems(g.spec, 0));
+    paintItems(hi, scene.parts.heads.flatMap(g => g.items));
+  }
   animator.start(scene);
+  lastMs = performance.now() - t0;
 }
-function schedule() { if (!queued) { queued = true; requestAnimationFrame(draw); } }
+// A control being dragged draws a preview (less detail); once it has been still for a moment, the full drawing follows
+// On a long text a redraw is slow, so while a control moves the drawing waits until it settles rather than redrawing each step
+function schedule(live = false) {
+  clearTimeout(settleT);
+  if (live) settleT = setTimeout(() => schedule(false), 300);
+  if (live && lastMs > 50) return;
+  preview = live;
+  if (!queued) { queued = true; requestAnimationFrame(draw); }
+}
 
 // Hide the controls that don't apply right now (rows marked data-show="...")
 function showRelevant(opts) {
@@ -47,7 +65,7 @@ function showRelevant(opts) {
 }
 
 // Any change in the top bar or the Customize panel redraws (animation has its own handler below)
-for (const el of document.querySelectorAll("header input, header select, #panel input, #panel select")) if (el.id !== "anim" && el.id !== "mode") el.addEventListener("input", schedule);
+for (const el of document.querySelectorAll("header input, header select, #panel input, #panel select")) if (el.id !== "anim" && el.id !== "mode") el.addEventListener("input", () => schedule(true));
 
 // Customize panel: open/closed is remembered between visits; Escape closes it
 const panel = $("panel"), customize = $("customize");

@@ -1,6 +1,7 @@
 // Motion: legs wiggle, heads sway and shake; smoke puffs and flames from the nostrils
 import { legItems } from "./legs.js";
 import { paintItems } from "./paint.js";
+import { PROPS } from "./props.js";
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const FL = [[255, 240, 170], [255, 165, 45], [225, 65, 15], [100, 25, 10]];
@@ -29,10 +30,11 @@ export function createAnimator(ctx, layers, getSettings) {
     const sc = cv.width / cv.clientWidth;
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(layers.low, 0, 0);
     ctx.setTransform(sc, 0, 0, sc, 0, 0);
-    for (const g of scene.parts.legs) paintItems(ctx, legItems(g.spec, moving ? t : 0));
+    if (scene.live) for (const g of scene.parts.legs) paintItems(ctx, legItems(g.spec, moving ? t : 0));
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(layers.high, 0, 0);
     ctx.setTransform(sc, 0, 0, sc, 0, 0);
-    scene.parts.heads.forEach((g, k) => {
+    for (const g of scene.parts.props) paintItems(ctx, PROPS[g.c].moving(g.x, g.y, g.unit, g.pal, g.ph, moving ? t : 0)); // a few shapes each
+    if (scene.live) scene.parts.heads.forEach((g, k) => {
       ctx.save();
       ctx.translate(g.pivot[0], g.pivot[1]); ctx.rotate(moving && hs[k] ? hs[k].angle : 0); ctx.translate(-g.pivot[0], -g.pivot[1]);
       paintItems(ctx, g.items);

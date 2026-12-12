@@ -1,4 +1,5 @@
 import { flattenPath } from "./geometry.js";
+import { PROPS } from "./props.js";
 
 // Letter skeletons. Each letter is a list of strokes (one dragon per stroke), written as SVG-style paths in a unit box:
 // x runs 0..1 across the letter (scaled by its width), y runs 0..1 from top to bottom. Supported commands (absolute only):
@@ -34,7 +35,10 @@ const PATHS = {
   X: ["M0,0 C.5,.2 .5,.8 1,1", "M1,0 C.5,.2 .5,.8 0,1"],
   Y: ["M0,0 Q.42,.12 .5,.5 Q.58,.12 1,0", "M.5,.5 Q.44,.75 .5,1"],
   Z: ["M0,.05 Q.5,-.05 1,0 C.55,.3 .45,.7 0,1 Q.5,.92 1,1"],
+  // the one dragon among the punctuation: its body curls through the loops of the ampersand
+  "&": ["M.9,.3 C.8,.02 .3,-.04 .2,.25 C.1,.5 .4,.62 .5,.55 C.65,.45 .25,.5 .1,.78 C-.02,1 .5,1.08 .66,.82 C.78,.6 .95,.62 1,.92"],
 };
 export const LETTERS = Object.fromEntries(Object.entries(PATHS).map(([c, strokes]) => [c, strokes.map(d => flattenPath(d))]));
-export const WIDTH = { I: .25, J: .6, L: .7, M: 1.1, W: 1.2, " ": .5 };
+// Widths in letter widths. Props take their width from props.js, so adding a prop needs no change here.
+export const WIDTH = { I: .25, J: .6, L: .7, M: 1.1, W: 1.2, " ": .5, ...Object.fromEntries(Object.entries(PROPS).map(([c, p]) => [c, p.w])) };
 export const wOf = c => WIDTH[c] ?? .8;

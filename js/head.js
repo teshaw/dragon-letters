@@ -17,11 +17,25 @@ function taper(C, w0, pow = 1) {
 }
 const bez2 = (p0, p1, p2, m = 12) => Array.from({ length: m + 1 }, (_, k) => { const t = k / m, u = 1 - t; return [u * u * p0[0] + 2 * u * t * p1[0] + t * t * p2[0], u * u * p0[1] + 2 * u * t * p1[1] + t * t * p2[1]]; });
 
-// Horn layouts by count: base [x, y]; direction [back, out] (length ~1.14 head units: the swept horn's reach at size 1);
-// relative size. y = 0 is the midline. The first pair is the original horn pair.
-const PAIR = [[[0, .45], [.9, .7], 1], [[.32, .52], [.66, .93], .75], [[-.18, .3], [1.07, .39], .62]];
-const CENTRE = [[.3, 0], [-1, 0], .9]; // a lone horn points forward from the forehead, unicorn-style, over the head
-const HORN_LAYOUT = { 0: [], 1: [CENTRE], 2: [PAIR[0]], 3: [CENTRE, PAIR[0]], 4: [PAIR[0], PAIR[1]], 6: PAIR };
+// Horns are placed from the head shape. A horn layout is [base, direction, size] per horn, with base [x, y] on the skull:
+// y is the skull's half-width at that x (a little in from the edge), so horns always grow out of the head. The whole set
+// scales with the head's width, so a slim serpent head gets small horns and a broad basilisk head gets bigger ones.
+// Direction is [back, out] (about 1.14 head units at size 1). The first pair is the original horn pair.
+const halfWidth = (outline, x) => {
+  for (let i = 1; i < outline.length; i++) {
+    const [x0, y0] = outline[i - 1], [x1, y1] = outline[i];
+    if (x >= x0 && x <= x1) return y0 + (y1 - y0) * (x - x0) / (x1 - x0 || 1);
+  }
+  return 0;
+};
+function hornLayout(hd, count) {
+  const ax = hd.horn ?? 0, sc = Math.min(1.25, Math.max(.75, Math.max(...hd.outline.map(p => p[1])) / .6));
+  const pair = (dx, back, out, rel) => { const x = ax + dx; return [[x, halfWidth(hd.outline, x) * .75], [back, out], rel]; };
+  const P0 = pair(0, .9, .7, 1), P1 = pair(.32, .66, .93, .75), P2 = pair(-.18, 1.07, .39, .62);
+  const C = [[ax + .3, 0], [-1, 0], .9]; // a lone horn points forward from the forehead, unicorn-style, over the head
+  const layouts = { 0: [], 1: [C], 2: [P0], 3: [C, P0], 4: [P0, P1], 6: [P0, P1, P2] };
+  return { list: layouts[count] || layouts[2], scale: sc };
+}
 
 // One horn as shapes in head coordinates. s = +1 / -1 for the side, 0 on the midline.
 function horn(shape, [bx, by], [db, dout], k, s, pal) {
@@ -87,9 +101,26 @@ function ear(shape, s, pal) {
   return out;
 }
 
-// a: { body, hornShape, horns, hornSize, ears }
+// Head types, chosen by body preset. outline: half the skull from the back (x = -.3) to the snout tip (last point, y = 0),
+// in head units; eye: [x, y] of one eye; eyeR: eye size; nostril: [x, y]; brow: a heavy brow ridge; spurs: jaw spurs.
+export const HEADS = {
+  classic:  { outline: [[-.34, 0], [-.3, .3], [-.18, .52], [-.02, .6], [.25, .64], [.55, .55], [.85, .4], [1.25, .3], [1.62, .25], [1.86, .16], [1.95, 0]], eye: [.6, .36], eyeR: 1, nostril: [1.72, .11], brow: true, spurs: true, horn: 0 },
+  serpent:  { outline: [[-.3, 0], [-.26, .24], [-.12, .36], [.2, .38], [.7, .3], [1.3, .2], [1.85, .1], [2.15, 0]], eye: [.55, .29], eyeR: .85, nostril: [2, .07], brow: false, spurs: false, horn: 0.05 },
+  wyvern:   { outline: [[-.3, 0], [-.26, .36], [-.06, .56], [.3, .56], [.75, .4], [1.3, .26], [1.8, .16], [2.1, 0]], eye: [.6, .34], eyeR: 1, nostril: [1.95, .09], brow: true, spurs: true, horn: 0.1 },
+  naga:     { outline: [[-.26, 0], [-.2, .34], [.04, .5], [.4, .5], [.8, .4], [1.15, .3], [1.4, 0]], eye: [.5, .38], eyeR: 1.2, nostril: [1.28, .1], brow: false, spurs: false, horn: 0.1 },
+  wyrm:     { outline: [[-.3, 0], [-.3, .5], [-.1, .7], [.4, .72], [.9, .62], [1.3, .5], [1.5, .2], [1.55, 0]], eye: [.62, .4], eyeR: .9, nostril: [1.38, .14], brow: false, spurs: true, horn: -0.05 },
+  lindworm: { outline: [[-.3, 0], [-.28, .5], [0, .7], [.5, .68], [.9, .5], [1.1, .25], [1.15, 0]], eye: [.5, .4], eyeR: 1.15, nostril: [1.02, .12], brow: false, spurs: false, horn: 0 },
+  basilisk: { outline: [[-.4, 0], [-.36, .6], [-.1, .85], [.4, .88], [.9, .75], [1.2, .45], [1.25, 0]], eye: [.5, .5], eyeR: 1.3, nostril: [1.1, .15], brow: true, spurs: true, horn: 0.1 },
+  eastern:  { outline: [[-.3, 0], [-.25, .22], [0, .33], [.5, .32], [1.1, .24], [1.7, .16], [2.1, 0]], eye: [.7, .27], eyeR: .95, nostril: [1.98, .08], brow: true, spurs: false, horn: 0.3 },
+  six:      { outline: [[-.3, 0], [-.2, .45], [.2, .6], [.7, .55], [1.1, .4], [1.45, .22], [1.6, 0]], eye: [.55, .38], eyeR: 1, nostril: [1.5, .11], brow: true, spurs: true, horn: 0.05 },
+};
+
+// Names for the head type menu
+export const HEAD_NAMES = { classic: "Classic", wyvern: "Long snout", serpent: "Slender", naga: "Small, wide-set", wyrm: "Blunt", lindworm: "Round", basilisk: "Broad, plated", eastern: "Eastern", six: "Broad, spurred" };
+
+// a: { head, body, hornShape, horns, hornSize, ears, whiskers }
 export function buildHead(p, d, h, pal, a) {
-  const nx = -d[1], ny = d[0];
+  const nx = -d[1], ny = d[0], hd = HEADS[a.head] || HEADS.classic;
   const W = (x, y) => [p[0] + d[0] * x * h + nx * y * h, p[1] + d[1] * x * h + ny * y * h];
   const toPage = it => ({ ...it, pts: it.pts.map(([x, y]) => W(x, y)) }); // horns and ears are polys and lines only
   const items = [];
@@ -97,39 +128,39 @@ export function buildHead(p, d, h, pal, a) {
   if (a.ears && a.ears !== "none") for (const s of [-1, 1]) items.push(...ear(a.ears, s, pal).map(toPage));
   // Paired horns go under the head shape; a lone central horn lies over it, pointing forward (curls and sideways
   // bows look wrong on the midline, so curved and ram become a straight unicorn horn there)
-  const shape = a.hornShape || "swept", horns = HORN_LAYOUT[a.horns ?? 2] || HORN_LAYOUT[2], over = [];
+  const shape = a.hornShape || "swept", { list: horns, scale } = hornLayout(hd, a.horns ?? 2), over = [];
   for (const [base, dir, rel] of horns) {
-    const k = rel * (a.hornSize ?? 1);
+    const k = rel * (a.hornSize ?? 1) * scale;
     if (!base[1]) { over.push(...horn(shape === "ram" || shape === "curved" ? "straight" : shape, base, dir, k * .8, 0, pal).map(toPage)); continue; }
     for (const s of [-1, 1]) items.push(...horn(shape, [base[0], s * base[1]], dir, k, s, pal).map(toPage));
   }
-  // Head seen from above: broad skull and cheeks behind the eyes, a pinch at the brow, then a long snout that ends in a
-  // rounded nose. One side is smoothed and mirrored so both sides match.
-  const half = chaikin([[-.34, 0], [-.3, .3], [-.18, .52], [-.02, .6], [.25, .64], [.55, .55], [.85, .4], [1.25, .3], [1.62, .25], [1.86, .16], [1.95, 0]], 3);
+  // Head seen from above: skull and cheeks, a snout that ends in a rounded nose. The shape, eye and nostril positions
+  // come from the head type (see HEADS); one side is smoothed and mirrored so both sides match.
+  const L = hd.outline[hd.outline.length - 1][0], R = hd.eyeR;
+  const half = chaikin(hd.outline, 3);
   const outline = [...half.map(([x, y]) => W(x, -y)), ...half.slice().reverse().map(([x, y]) => W(x, y))];
   const skin = pal.head, lite = mix(pal.head, pal.belly, .35), dark = mix(pal.head, pal.line, .35);
-  for (const s of [-1, 1]) { // cheek spurs at the back of the jaw, tucked under the head
+  if (hd.spurs) for (const s of [-1, 1]) { // cheek spurs at the back of the jaw, tucked under the head
     for (const [bx, by, tx, ty] of [[-.08, .52, -.42, .86], [.18, .6, -.08, .9]]) items.push({ k: "poly", pts: [W(bx, s * (by - .12)), W(tx, s * ty), W(bx + .22, s * by)], fill: pal.spike, line: pal.line, w: 1.2 });
   }
   items.push({ k: "poly", pts: outline, fill: skin, line: pal.line, w: 2 });
   // lit crown and snout ridge, like the bands along the body
-  const crown = chaikin([[-.15, .3], [.3, .4], [.8, .22], [1.4, .14], [1.8, .06]], 2);
+  const crown = chaikin(hd.outline.filter(([x]) => x >= -.16 && x <= L - .15).map(([x, y]) => [x, y * .5]), 2);
   items.push({ k: "poly", pts: [...crown.map(([x, y]) => W(x, -y)), ...crown.slice().reverse().map(([x, y]) => W(x, y))], fill: lite, line: "", w: 1 });
-  items.push({ k: "line", pts: [W(.95, 0), W(1.75, 0)], line: dark, w: Math.max(1, h * .05) });
+  items.push({ k: "line", pts: [W(L * .5, 0), W(L * .9, 0)], line: dark, w: Math.max(1, h * .05) });
   for (const s of [-1, 1]) {
-    const E = (x, y) => W(x, s * y), ex = .6, ey = .36;
-    // brow ridge: a heavy crescent over the inner side of the eye, low at the front, which gives the scowl
+    const E = (x, y) => W(x, s * y), [ex, ey] = hd.eye;
     // almond eye, slanted down toward the snout: dark rim, iris with a brighter centre, slit pupil, a glint
     const eye = (sc, y0 = 0) => { const pts = []; for (let j = 0; j < 16; j++) { const th = Math.PI * 2 * j / 16, x = Math.cos(th) * .17 * sc, y = Math.sin(th) * .1 * sc * (1 - .25 * Math.cos(th)); pts.push(E(ex + x, ey + y0 + y + x * .25)); } return pts; };
-    items.push({ k: "poly", pts: eye(1.15), fill: pal.line, line: "", w: 1 });
-    items.push({ k: "poly", pts: eye(1), fill: mix(pal.eye, pal.line, .35), line: "", w: 1 });
-    items.push({ k: "poly", pts: eye(.7), fill: pal.eye, line: "", w: 1 });
-    items.push({ k: "poly", pts: [E(ex - .12, ey - .03), E(ex, ey - .022), E(ex + .12, ey + .03), E(ex, ey + .022)], fill: "#000000", line: "", w: 1 }); // slit along the eye
-    const g = E(ex + .06, ey - .03);
+    items.push({ k: "poly", pts: eye(1.15 * R), fill: pal.line, line: "", w: 1 });
+    items.push({ k: "poly", pts: eye(R), fill: mix(pal.eye, pal.line, .35), line: "", w: 1 });
+    items.push({ k: "poly", pts: eye(.7 * R), fill: pal.eye, line: "", w: 1 });
+    items.push({ k: "poly", pts: [E(ex - .12 * R, ey - .03 * R), E(ex, ey - .022 * R), E(ex + .12 * R, ey + .03 * R), E(ex, ey + .022 * R)], fill: "#000000", line: "", w: 1 }); // slit along the eye
+    const g = E(ex + .06 * R, ey - .03 * R);
     items.push({ k: "oval", x: g[0], y: g[1], r: Math.max(.8, h * .025), fill: "#ffffffd0", line: "" });
-    // brow ridge: a heavy crescent hooding the top of the eye, lowest at the front, which gives the scowl
-    items.push({ k: "poly", pts: [...bez2(E(.3, .3), E(.58, .12), E(.98, .34)), ...bez2(E(.98, .34), E(.62, .3), E(.3, .3))], fill: dark, line: pal.line, w: 1.2 });
-    const no = E(1.72, .11); // nostril
+    if (hd.brow) // brow ridge: a heavy crescent hooding the top of the eye, lowest at the front, which gives the scowl
+      items.push({ k: "poly", pts: [...bez2(E(ex - .3, ey - .06), E(ex - .02, ey - .24), E(ex + .38, ey - .02)), ...bez2(E(ex + .38, ey - .02), E(ex + .02, ey - .06), E(ex - .3, ey - .06))], fill: dark, line: pal.line, w: 1.2 });
+    const no = E(hd.nostril[0], hd.nostril[1]); // nostril
     items.push({ k: "oval", x: no[0], y: no[1], r: Math.max(1, h * .045), fill: pal.line, line: "" });
   }
   items.push(...over);
