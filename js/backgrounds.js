@@ -42,7 +42,7 @@ export function backgroundItems(id, W, H, seed) {
     case "night": { // deep sky, scattered stars, a crescent moon
       const bg = "#0c1330", out = [], n = Math.round(W * H / 7000);
       for (let i = 0; i < n; i++) out.push(dot(between(0, W), between(0, H), between(.4, 1.6), alpha("#fff6dd", between(.35, 1))));
-      for (let i = 0; i < 6; i++) { // a few four-point sparkles
+      for (let i = 0; i < 12; i++) { // a few four-point sparkles
         const x = between(0, W), y = between(0, H), r = between(3, 6) * m / 600;
         out.push(poly([[x, y - r], [x + r * .25, y - r * .25], [x + r, y], [x + r * .25, y + r * .25], [x, y + r], [x - r * .25, y + r * .25], [x - r, y], [x - r * .25, y - r * .25]], alpha("#fff6dd", .9)));
       }
