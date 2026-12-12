@@ -26,11 +26,10 @@
     <span id="bodydesc" class="hint" aria-live="polite"></span>
   </div>
   <div id="themes" class="themes" role="radiogroup" aria-label="Colour theme"></div>
-  <button id="pause" aria-pressed="false" title="Pause or resume the animation">Pause</button>
   <button id="customize" aria-expanded="false" aria-controls="panel">Customize</button>
 </header>
 <main>
-  <div id="stage"><canvas id="cv"></canvas></div>
+  <div id="stage"><canvas id="cv"></canvas><button id="pause" class="overlay" aria-pressed="false" title="Pause or resume the animation">Pause</button></div>
   <aside id="panel" hidden aria-label="Customize">
     <details id="customcolours" data-show="custom" open>
       <summary>Custom colours</summary>
