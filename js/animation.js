@@ -23,7 +23,7 @@ function flame(parts, h) {
 // getSettings() returns { breath: "off" | "smoke" | "fire", moves: boolean } and is read every frame.
 export function createAnimator(ctx, layers, getSettings) {
   const cv = ctx.canvas;
-  let scene = null, raf = 0, last = 0, clock = 0, parts = [], hs = [];
+  let scene = null, raf = 0, last = 0, clock = 0, parts = [], hs = [], paused = false;
 
   // One frame: back layer, legs, front layer, heads (rotated about the neck). moving = false gives the rest pose.
   function frame(t, moving) {
@@ -83,7 +83,14 @@ export function createAnimator(ctx, layers, getSettings) {
     raf = requestAnimationFrame(tick);
   }
 
+  // Whether the current scene has anything to animate under the current settings
+  const animates = () => {
+    const { breath, moves } = getSettings();
+    return (breath !== "off" || moves) && (hs.length > 0 || scene.parts.legs.length > 0);
+  };
+
   // (Re)start on a scene: resets particles and head state, draws the rest pose, and runs the loop if anything moves.
+  // While paused the rest pose is drawn but the loop does not run, so the pause survives a redraw.
   function start(newScene) {
     if (newScene) scene = newScene;
     if (!scene) return;
@@ -91,12 +98,20 @@ export function createAnimator(ctx, layers, getSettings) {
     parts = []; clock = 0;
     hs = scene.parts.heads.map(g => ({ g, sm: rnd(.3, 2.5), nextFlame: rnd(3, 12), flameT: 0, acc: 0, angle: 0, shakeT: 0, shakeDur: 1, nextShake: rnd(2, 8), ph: rnd(0, 6.28) }));
     frame(0, false);
-    const { breath, moves } = getSettings();
-    if (breath === "off" && !moves) return;
-    if (!hs.length && !scene.parts.legs.length) return;
+    if (paused || !animates()) return;
     last = performance.now();
     raf = requestAnimationFrame(tick);
   }
 
-  return { start };
+  // Pause holds the frame on screen; resume carries on from the same point
+  function pause() { paused = true; cancelAnimationFrame(raf); }
+  function resume() {
+    if (!paused) return;
+    paused = false;
+    if (!scene || !animates()) return;
+    last = performance.now();
+    raf = requestAnimationFrame(tick);
+  }
+
+  return { start, pause, resume, isPaused: () => paused };
 }

@@ -18,6 +18,14 @@ const bgLow = document.createElement("canvas"), bgHigh = document.createElement(
 const ANIM = { still: { breath: "off", moves: false }, idle: { breath: "off", moves: true }, smoke: { breath: "smoke", moves: true }, fire: { breath: "fire", moves: true } };
 const animator = createAnimator(ctx, { low: bgLow, high: bgHigh }, () => ANIM[$("anim").value] || ANIM.fire);
 const restartAnim = () => animator.start();
+// Pause / Play: holds the current frame, or carries on from it; the button shows the action it will take
+const pauseBtn = $("pause");
+function showPause() {
+  const p = animator.isPaused();
+  pauseBtn.textContent = p ? "Play" : "Pause";
+  pauseBtn.setAttribute("aria-pressed", String(p));
+}
+pauseBtn.addEventListener("click", () => { if (animator.isPaused()) animator.resume(); else animator.pause(); showPause(); });
 
 function draw() {
   queued = false;
