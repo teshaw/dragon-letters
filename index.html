@@ -7,67 +7,81 @@
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<div class="bar">
+<header class="bar">
   <input id="text" type="text" value="DRAGON" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Text">
   <button id="reroll" class="primary">Reroll</button>
-  <label>Seed <input id="seed" type="number" min="0" max="99999" value="1"></label>
   <label>Body
     <select id="bodystyle"><option value="serpent">Serpent</option><option value="drake">Four-legged</option><option value="wyvern">Two-legged</option><option value="eastern">Eastern</option></select>
   </label>
   <label>Colour
     <select id="theme"><option value="rainbow">Rainbow</option><option value="fire">Fire</option><option value="ice">Ice</option><option value="jade">Jade</option><option value="shadow">Shadow</option><option value="dark">Dark</option></select>
   </label>
-  <label>Breath
-    <select id="breath"><option value="off">Off</option><option value="smoke">Smoke</option><option value="fire" selected>Smoke &amp; flames</option></select>
-  </label>
-  <label><input id="wiggle" type="checkbox" checked> Move</label>
-  <label><input id="wings" type="checkbox" checked> Wings</label>
-  <label><input id="wrap" type="checkbox"> Wrap text</label>
-  <label>Page
-    <select id="mode"><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select>
-  </label>
+  <button id="customize" aria-expanded="false" aria-controls="panel">Customize</button>
   <button id="save" hidden>Save SVG</button>
-</div>
-<div class="bar" id="scalebar">
-  <label>Scales
-    <select id="scales"><option value="none">None</option><option value="chevron">Chevrons</option><option value="overlap" selected>Overlapping</option><option value="diamond">Diamond</option><option value="round">Round</option><option value="organic">Organic</option></select>
-  </label>
-  <label>Density <input id="density" type="range" min="1" max="10" value="2"></label>
-</div>
-<div class="bar" id="anatomybar">
-  <label>Horns
-    <select id="hornshape"><option value="swept">Swept</option><option value="curved">Curved</option><option value="straight">Straight</option><option value="ram">Ram</option><option value="antler">Antler</option></select>
-  </label>
-  <label>Count
-    <select id="horns"><option value="0">0</option><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option><option value="6">6</option></select>
-  </label>
-  <label>Horn size <input id="hornsize" type="range" min="40" max="200" value="100"></label>
-  <label>Ears
-    <select id="ears"><option value="none">None</option><option value="pointed">Pointed</option><option value="round">Round</option><option value="frill">Frilled</option><option value="long">Long</option></select>
-  </label>
-  <label>Tail
-    <select id="tailfin"><option value="none">Plain</option><option value="spade">Spade</option><option value="fan">Fan</option><option value="tuft">Tuft</option><option value="finned">Finned</option></select>
-  </label>
-  <label>Back
-    <select id="crest"><option value="auto">Auto</option><option value="none">None</option><option value="spikes">Spikes</option><option value="plates">Plates</option><option value="hooks">Hooks</option><option value="sail">Sail</option><option value="mane">Mane</option></select>
-  </label>
-  <label>Belly
-    <select id="belly"><option value="smooth">Smooth</option><option value="plates">Plates</option><option value="fine">Fine plates</option><option value="rings">Rings</option></select>
-  </label>
-  <label>Neck <input id="neck" type="range" min="30" max="110" value="60"></label>
-</div>
-<div class="bar" id="wingbar">
-  <label>Wing style
-    <select id="wstyle"><option value="bat">Bat</option><option value="feather">Feathered</option><option value="fan">Fan</option></select>
-  </label>
-  <label>Position <input id="wpos" type="range" min="10" max="90" value="38"></label>
-  <label>Size <input id="wsize" type="range" min="50" max="170" value="100"></label>
-  <label>Sweep <input id="wsweep" type="range" min="-40" max="70" value="10"></label>
-  <label>Side
-    <select id="wside"><option value="both">Both</option><option value="left">Left</option><option value="right">Right</option></select>
-  </label>
-</div>
-<div id="stage"><canvas id="cv"></canvas></div>
+</header>
+<main>
+  <div id="stage"><canvas id="cv"></canvas></div>
+  <aside id="panel" hidden aria-label="Customize">
+    <details open>
+      <summary>Head</summary>
+      <label>Horns
+        <select id="hornshape"><option value="none">None</option><option value="swept" selected>Swept</option><option value="curved">Curved</option><option value="straight">Straight</option><option value="ram">Ram</option><option value="antler">Antler</option></select>
+      </label>
+      <label data-show="horns">How many
+        <select id="horns"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option><option value="6">6</option></select>
+      </label>
+      <label data-show="horns">Horn size <input id="hornsize" type="range" min="40" max="200" value="100"></label>
+      <label>Ears
+        <select id="ears"><option value="none">None</option><option value="pointed">Pointed</option><option value="round">Round</option><option value="frill">Frilled</option><option value="long">Long</option></select>
+      </label>
+    </details>
+    <details open>
+      <summary>Body</summary>
+      <label>Back
+        <select id="crest"><option value="auto">Auto</option><option value="none">None</option><option value="spikes">Spikes</option><option value="plates">Plates</option><option value="hooks">Hooks</option><option value="sail">Sail</option><option value="mane">Mane</option></select>
+      </label>
+      <label>Tail
+        <select id="tailfin"><option value="none">Plain</option><option value="spade">Spade</option><option value="fan">Fan</option><option value="tuft">Tuft</option><option value="finned">Finned</option></select>
+      </label>
+      <label>Belly
+        <select id="belly"><option value="smooth">Smooth</option><option value="plates">Plates</option><option value="fine">Fine plates</option><option value="rings">Rings</option></select>
+      </label>
+      <label>Neck <input id="neck" type="range" min="30" max="110" value="60"></label>
+    </details>
+    <details open>
+      <summary>Skin</summary>
+      <label>Scales
+        <select id="scales"><option value="none">None</option><option value="chevron">Chevrons</option><option value="overlap" selected>Overlapping</option><option value="diamond">Diamond</option><option value="round">Round</option><option value="organic">Organic</option></select>
+      </label>
+      <label data-show="scales">Density <input id="density" type="range" min="1" max="10" value="2"></label>
+    </details>
+    <details open>
+      <summary>Wings</summary>
+      <label>Wings
+        <select id="wstyle"><option value="none">None</option><option value="bat" selected>Bat</option><option value="feather">Feathered</option><option value="fan">Fan</option></select>
+      </label>
+      <label data-show="wings">Size <input id="wsize" type="range" min="50" max="170" value="100"></label>
+      <label data-show="wings">Position <input id="wpos" type="range" min="10" max="90" value="38"></label>
+      <label data-show="wings">Sweep <input id="wsweep" type="range" min="-40" max="70" value="10"></label>
+      <label data-show="wings">Side
+        <select id="wside"><option value="both">Both</option><option value="left">Left</option><option value="right">Right</option></select>
+      </label>
+    </details>
+    <details open>
+      <summary>Motion</summary>
+      <label>Animation
+        <select id="anim"><option value="still">Still</option><option value="idle">Idle</option><option value="smoke">Smoke</option><option value="fire" selected>Smoke &amp; flames</option></select>
+      </label>
+    </details>
+    <details>
+      <summary>Display</summary>
+      <label>Seed <input id="seed" type="number" min="0" max="99999" value="1"></label>
+      <label>Page
+        <select id="mode"><option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select>
+      </label>
+    </details>
+  </aside>
+</main>
 
 <script type="module" src="js/main.js"></script>
 </body>

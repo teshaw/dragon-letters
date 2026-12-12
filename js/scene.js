@@ -5,36 +5,41 @@ import { chaikin, resample } from "./geometry.js";
 import { buildDragon } from "./dragon.js";
 import { legItems } from "./legs.js";
 
-export function buildScene(text, seed, opts, W, H, wrap) {
+// wrap: true / false, or "auto" to wrap only when that makes the letters noticeably bigger than one long line
+export function buildScene(text, seed, opts, W, H, wrap = "auto") {
   const words = text.toUpperCase().split(/\s+/).map(w => [...w].filter(c => LETTERS[c])).filter(w => w.length);
   if (!words.length) { const e = []; e.parts = { below: [], above: [], legs: [], heads: [] }; return e; }
   const gap = .45, sp = WIDTH[" "] + 2 * gap;
   const wwidth = w => w.reduce((s, c) => s + wOf(c), 0) + gap * (w.length - 1);
   const lwidth = line => line.reduce((s, w) => s + wwidth(w), 0) + sp * (line.length - 1);
-  const pack = maxw => {
+  const pack = maxw => { // maxw = Infinity: everything on one line
     const lines = [[]]; let cur = 0;
     for (const w of words) {
       const ww = wwidth(w), last = lines[lines.length - 1];
       if (!last.length) { last.push(w); cur = ww; }
-      else if (wrap && cur + sp + ww > maxw) { lines.push([w]); cur = ww; }
+      else if (cur + sp + ww > maxw) { lines.push([w]); cur = ww; }
       else { last.push(w); cur += sp + ww; }
     }
     return lines;
   };
   const lineGap = 1.45;
-  let lines, unit;
-  if (wrap) {
-    unit = H * .6;
+  const oneLine = () => { const lines = pack(Infinity); return { lines, unit: Math.min(H * .6, W * .9 / lwidth(lines[0])) }; };
+  const wrapped = () => {
+    let unit = H * .6, lines;
     for (;;) {
       lines = pack(W * .9 / unit);
       const fits = Math.max(...words.map(wwidth)) * unit <= W * .9 && ((lines.length - 1) * lineGap + 1) * unit <= H * .9;
       if (fits || unit < 10) break;
       unit *= .93;
     }
-  } else {
-    lines = pack(0);
-    unit = Math.min(H * .6, W * .9 / lwidth(lines[0]));
-  }
+    return { lines, unit };
+  };
+  let layout;
+  if (wrap === "auto") {
+    layout = oneLine();
+    if (words.length > 1) { const w = wrapped(); if (w.unit > layout.unit * 1.15) layout = w; }
+  } else layout = wrap ? wrapped() : oneLine();
+  const { lines, unit } = layout;
   const pitch = unit * lineGap, top = (H - ((lines.length - 1) * pitch + unit)) / 2;
   const maxhw = unit * ({ eastern: .05, drake: .072 }[opts.body] || .065), step = unit * .035, baseHue = rngFor(seed)();
   const items = []; let i = 0;
