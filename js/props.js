@@ -18,14 +18,34 @@ const ell = (P, cx, cy, rx, ry, n = 16) => Array.from({ length: n }, (_, j) => {
 const egg = (P, cx, cy, rx, ry) => Array.from({ length: 18 }, (_, j) => { const a = Math.PI * 2 * j / 18, s = Math.sin(a); return P(cx + rx * Math.cos(a) * (1 + .15 * s), cy + ry * s); });
 const rotAbout = (pts, c, a) => pts.map(([x, y]) => [c[0] + (x - c[0]) * Math.cos(a) - (y - c[1]) * Math.sin(a), c[1] + (x - c[0]) * Math.sin(a) + (y - c[1]) * Math.cos(a)]);
 
+// chevron scale marks across a stone block (x0..x1, y0..y1 in glyph units), the same skin mark the dragons wear
+function scaleMarks(P, x0, y0, x1, y1, pal, u) {
+  const rows = Math.max(2, Math.round((y1 - y0) * u / Math.max(4, u * .09))), cols = Math.max(2, Math.round((x1 - x0) * u / Math.max(4, u * .09)));
+  const out = [], col = pal.line + "66", dy = (y1 - y0) / rows, dx = (x1 - x0) / cols;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const x = x0 + (c + (r % 2) * .5) * dx, y = y0 + r * dy;
+    out.push(line([P(x, y + dy * .5), P(x + dx * .5, y + dy), P(x + dx, y + dy * .5)], col, 1)); // a shallow chevron
+  }
+  return out;
+}
+
 // a lit solid: dark outline and fill, then a lighter band shifted toward the light
-function solid(pts, base, pal, u, w = 1.2) {
+function solid(pts, base, pal, u, w = 1.6) {
   const c = centroid(pts), lite = mix(base, "#ffffff", .3);
   const hl = pts.map(p => [c[0] + (p[0] - c[0]) * .5 + LIGHT[0] * u * .03, c[1] + (p[1] - c[1]) * .5 + LIGHT[1] * u * .03]);
   return [{ k: "poly", pts, fill: base, line: pal.line, w }, { k: "poly", pts: hl, fill: lite, line: "", w: 1 }];
 }
 const line = (pts, col, w) => ({ k: "line", pts, line: col, w });
 const oval = (c, r, fill, outline = "") => ({ k: "oval", x: c[0], y: c[1], r, fill, line: outline });
+// a crescent (parenthesis): centreline C in glyph units, thickest in the middle, thickness in letter units (u)
+function crescent(P, C, th, pal, u) {
+  const m = C.length - 1, L = [], R = [], pg = C.map(([x, y]) => P(x, y));
+  pg.forEach((p, k) => {
+    const q = pg[Math.min(k + 1, m)], r = pg[Math.max(k - 1, 0)], dx = q[0] - r[0], dy = q[1] - r[1], l = Math.hypot(dx, dy) || 1, h = th * u * Math.pow(Math.sin(Math.PI * k / m), .7) / 2;
+    L.push([p[0] - dy / l * h, p[1] + dx / l * h]); R.push([p[0] + dy / l * h, p[1] - dx / l * h]);
+  });
+  return solid([...L, ...R.reverse()], IVORY, pal, u, 1.6);
+}
 // a tapered curve (dagger, tusk, fang): centreline C in glyph units, width w0 at the base, a point at the end
 function taper(P, C, w0, pal, u) {
   const m = C.length - 1, L = [], R = [];
@@ -147,8 +167,9 @@ export const PROPS = {
   ]),
 
   // "(" and ")": a curved tusk, mirrored for ")"
-  "(": prop(.3, (P, u, pal) => taper(P, bez([.85, .82], [-.05, .5], [.6, .08]), .36, pal, u)),
-  ")": prop(.3, (P, u, pal) => taper(P, bez([.15, .82], [1.05, .5], [.4, .08]), .36, pal, u)),
+  // full letter height, so they stand beside the dragons rather than floating above the baseline
+  "(": prop(.3, (P, u, pal) => crescent(P, bez([.8, 0], [-.04, .5], [.8, 1]), .085, pal, u)),
+  ")": prop(.3, (P, u, pal) => crescent(P, bez([.2, 0], [1.04, .5], [.2, 1]), .085, pal, u)),
 
   // "[" and "]": stone towers with battlements, mirrored
   "[": prop(.6, (P, u, pal) => tower(P, u, pal, false)),
@@ -159,19 +180,33 @@ export const PROPS = {
   "}": prop(.4, (P, u, pal) => scroll(P, u, pal, true)),
 
   // "*" a many-pointed star that twinkles
+  // raised to the top of the box, as an asterisk sits in a line of text
   "*": prop(.5, () => [], (P, u, pal, ph, t) => {
-    const s = .9 + .12 * Math.sin(ph + t * 5), pts = [];
-    for (let j = 0; j < 16; j++) { const a = Math.PI * 2 * j / 16 - Math.PI / 2, r = (j % 2 ? .19 : .46) * s; pts.push(P(.5 + r * Math.cos(a), .5 + r * Math.sin(a))); }
-    const rays = [0, 1, 2, 3].map(k => { const a = Math.PI / 4 * k + ph, L = .3 + .15 * Math.sin(ph + t * 7 + k); return line([P(.5, .5), P(.5 + L * Math.cos(a), .5 + L * Math.sin(a))], GOLD_LIGHT + "cc", 1); });
-    return [{ k: "poly", pts, fill: GOLD, line: pal.line, w: 1 }, oval(P(.5, .5), Math.max(1, u * .03), GOLD_LIGHT), ...rays];
+    const s = .9 + .12 * Math.sin(ph + t * 5), c = [.5, .3], pts = [];
+    for (let j = 0; j < 16; j++) { const a = Math.PI * 2 * j / 16 - Math.PI / 2, r = (j % 2 ? .1 : .27) * s; pts.push(P(c[0] + r * Math.cos(a), c[1] + r * Math.sin(a))); }
+    const rays = [0, 1, 2, 3].map(k => { const a = Math.PI / 4 * k + ph, L = .17 + .08 * Math.sin(ph + t * 7 + k); return line([P(c[0], c[1]), P(c[0] + L * Math.cos(a), c[1] + L * Math.sin(a))], GOLD_LIGHT + "cc", 1); });
+    return [{ k: "poly", pts, fill: GOLD, line: pal.line, w: 1.4 }, oval(P(c[0], c[1]), Math.max(1, u * .03), GOLD_LIGHT), ...rays];
   }),
 
   // "#" a portcullis
+  // The grille rises into a stone housing, holds, then drops: the housing covers the bar tops, so they slide out of it.
   "#": prop(.6, (P, u, pal) => {
-    const out = [], iron = mix(pal.line, "#8c929c", .5), lw = Math.max(1.4, u * .04);
-    for (const gx of [.15, .38, .62, .85]) out.push(line([P(gx, .04), P(gx, .96)], iron, lw));
-    for (const gy of [.2, .5, .8]) out.push(line([P(.05, gy), P(.95, gy)], iron, lw));
-    out.push({ k: "poly", pts: [P(.02, .02), P(.98, .02), P(.98, .04), P(.02, .04)], fill: pal.line, line: "", w: 1 });
+    // static: the stone posts and the dark arch behind the grille
+    const stone = mix(pal.tail, pal.belly, .35), out = [{ k: "poly", pts: [P(.1, .3), P(.9, .3), P(.9, 1), P(.1, 1)], fill: "#1b1714", line: "", w: 1 }];
+    out.push(...solid([P(.02, .3), P(.14, .3), P(.14, 1), P(.02, 1)], stone, pal, u, 1.6), ...solid([P(.86, .3), P(.98, .3), P(.98, 1), P(.86, 1)], stone, pal, u, 1.6));
+    return out;
+  }, (P, u, pal, ph, t) => {
+    // a six-second cycle: rise over .35 of it, hold, drop over .1, then rest
+    const ease = s => s * s * (3 - 2 * s), cyc = (t / 6 + ph / (2 * Math.PI)) % 1;
+    const up = cyc < .35 ? ease(cyc / .35) : cyc < .6 ? 1 : cyc < .7 ? 1 - ease((cyc - .6) / .1) : 0;
+    const dy = -.26 * up, iron = mix(pal.line, "#8c929c", .5), lw = Math.max(1.4, u * .04), out = [];
+    for (const gx of [.24, .4, .6, .76]) { // bars with a spear point at the foot
+      out.push(line([P(gx, .3 + dy), P(gx, .94 + dy)], iron, lw));
+      out.push({ k: "poly", pts: [P(gx - .03, .92 + dy), P(gx + .03, .92 + dy), P(gx, 1 + dy)], fill: iron, line: "", w: 1 });
+    }
+    for (const gy of [.5, .72, .94]) out.push(line([P(.14, gy + dy), P(.86, gy + dy)], iron, lw));
+    // the housing, drawn last so it covers the bar tops
+    out.push(...solid([P(0, -.02), P(1, -.02), P(1, .3), P(0, .3)], mix(pal.tail, pal.belly, .35), pal, u, 1.6));
     return out;
   }),
 
@@ -183,13 +218,13 @@ export const PROPS = {
     return [...solid(pts, mix(pal.tail, pal.belly, .15), pal, u, 1.4), line([P(.5, .2), P(.5, .85)], GOLD, Math.max(1.6, u * .06)), line([P(.25, .48), P(.75, .48)], GOLD, Math.max(1.6, u * .06))];
   }),
 
-  // "=" two crossed swords
-  "=": prop(.6, (P, u, pal) => [...sword(P, .18, .2, .82, .8, u, pal, .04), ...sword(P, .82, .2, .18, .8, u, pal, .04)]),
+  // "=" two swords laid side by side, hilts to the left, like the two bars of the sign
+  "=": prop(.6, (P, u, pal) => [...sword(P, .14, .3, .96, .3, u, pal, .05), ...sword(P, .14, .72, .96, .72, u, pal, .05)]),
 
   // "'" a flame (the flame flickers)
   "'": prop(.22, () => [], (P, u, pal, ph, t) => {
-    const f = .32 + .05 * Math.sin(ph + t * 11), sway = .03 * Math.sin(ph + t * 6);
-    return [flame(P, .5, .6, f, .16, sway, FLAME), flame(P, .5, .6, f * .6, .08, sway * .5, FLAME_HOT)];
+    const f = .26 + .04 * Math.sin(ph + t * 11), sway = .03 * Math.sin(ph + t * 6);
+    return [flame(P, .5, .36, f, .14, sway, FLAME), flame(P, .5, .36, f * .6, .07, sway * .5, FLAME_HOT)];
   }),
 
   // '"' two torches, the flames flicker
@@ -203,7 +238,7 @@ export const PROPS = {
   }),
 
   // "_" a stone ledge
-  "_": prop(.8, (P, u, pal) => [...solid([P(0, .88), P(1, .88), P(1, 1), P(0, 1)], mix(pal.tail, pal.belly, .35), pal, u, 1.2)]),
+  "_": prop(.8, (P, u, pal) => [...solid([P(0, .88), P(1, .88), P(1, 1), P(0, 1)], mix(pal.tail, pal.belly, .35), pal, u, 1.6), ...scaleMarks(P, .06, .9, .94, .98, pal, u)]),
 
   // "/" a spear, rising to the right
   "/": prop(.5, (P, u, pal) => [line([P(.12, .98), P(.8, .14)], WOOD, Math.max(1.6, u * .05)), ...solid([P(.74, .18), P(.94, .02), P(.84, .26)], "#c9d3dc", pal, u, 1.1)]),
@@ -240,8 +275,9 @@ export const PROPS = {
 // A treasure-style stone tower for "[" (and mirrored for "]"): battlements on top, a slit window
 function tower(P, u, pal, mirror) {
   const m = x => mirror ? 1 - x : x, Q = (x, y) => P(m(x), y), stone = mix(pal.tail, pal.belly, .35), out = [];
-  out.push(...solid([Q(.12, .14), Q(.78, .14), Q(.78, 1.02), Q(.12, 1.02)], stone, pal, u, 1.4));
-  for (const x0 of [.12, .4, .64]) out.push(...solid([Q(x0, 0), Q(x0 + .16, 0), Q(x0 + .16, .14), Q(x0, .14)], stone, pal, u, 1.1)); // merlons
+  out.push(...solid([Q(.12, .14), Q(.78, .14), Q(.78, 1.02), Q(.12, 1.02)], stone, pal, u, 1.6));
+  out.push(...scaleMarks(Q, .16, .2, .74, .6, pal, u)); // scale marks on the stone
+  for (const x0 of [.12, .4, .64]) out.push(...solid([Q(x0, 0), Q(x0 + .16, 0), Q(x0 + .16, .14), Q(x0, .14)], stone, pal, u, 1.4)); // merlons
   out.push({ k: "poly", pts: [Q(.4, .34), Q(.5, .34), Q(.5, .52), Q(.4, .52)], fill: "#1b1714", line: pal.line, w: 1 }); // window
   out.push(line([Q(.12, .7), Q(.78, .7)], pal.line + "88", 1));
   return out;
