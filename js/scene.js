@@ -4,13 +4,13 @@ import { makePalette } from "./color.js";
 import { chaikin, resample } from "./geometry.js";
 import { buildDragon } from "./dragon.js";
 import { legItems } from "./legs.js";
-import { TREASURE } from "./treasure.js";
+import { PROPS } from "./props.js";
 import { bodyOf } from "./bodies.js";
 
 // wrap: true / false, or "auto" to wrap only when that makes the letters noticeably bigger than one long line
 export function buildScene(text, seed, opts, W, H, wrap = "auto") {
-  const words = text.toUpperCase().split(/\s+/).map(w => [...w].filter(c => LETTERS[c] || TREASURE[c])).filter(w => w.length);
-  if (!words.length) { const e = []; e.parts = { below: [], above: [], legs: [], heads: [] }; return e; }
+  const words = text.toUpperCase().split(/\s+/).map(w => [...w].filter(c => LETTERS[c] || PROPS[c])).filter(w => w.length);
+  if (!words.length) { const e = []; e.parts = { below: [], above: [], legs: [], heads: [], props: [] }; return e; }
   const gap = .45, sp = WIDTH[" "] + 2 * gap;
   const wwidth = w => w.reduce((s, c) => s + wOf(c), 0) + gap * (w.length - 1);
   const lwidth = line => line.reduce((s, w) => s + wwidth(w), 0) + sp * (line.length - 1);
@@ -55,9 +55,13 @@ export function buildScene(text, seed, opts, W, H, wrap = "auto") {
     for (const word of line) {
       for (const c of word) {
         const w = wOf(c), pal = makePalette(opts.theme, i, baseHue, opts.custom);
-        if (TREASURE[c]) { // punctuation: a hoard item, not a dragon
-          const x0 = x;
-          items.push(...TREASURE[c].draw((gx, gy) => [x0 + gx * w * unit, y0 + gy * unit], pal).map(it => ({ ...it, z: 1 })));
+        if (PROPS[c]) { // a prop: its static shapes go in the layers; any moving parts are drawn each frame
+          const prop = PROPS[c], rng = rngFor(`${seed}-${i}-p`), ph = rng() * 6.28;
+          items.push(...prop.build(x, y0, unit, pal, rng).map(it => ({ ...it, z: 1 })));
+          if (prop.moving) {
+            items.push({ k: "group", kind: "prop", c, x, y: y0, unit, pal, ph });
+            items.push(...prop.moving(x, y0, unit, pal, ph, 0).map(it => ({ ...it, z: 3 }))); // rest pose, for export only
+          }
           x += (w + gap) * unit; i++; continue;
         }
         LETTERS[c].forEach((stroke, si) => {
@@ -72,12 +76,14 @@ export function buildScene(text, seed, opts, W, H, wrap = "auto") {
       x += (WIDTH[" "] + gap) * unit;
     }
   });
-  // Layers, back to front: wing membranes | legs (animated) | bodies, each with its wing roots over it | heads (animated). `scene` itself is the flat rest-pose list.
+  // Layers, back to front: wing membranes | legs (animated) | bodies and static props | moving props | heads (animated).
+  // `scene` itself is the flat rest-pose list, used for export.
   const groups = items.filter(it => it.k === "group"), flat = items.filter(it => it.k !== "group");
-  const legs = groups.filter(g => g.kind === "leg"), heads = groups.filter(g => g.kind === "head");
-  const below = flat.filter(it => it.z === 0), above = flat.filter(it => it.z !== 0); // z: 0 = under every body
-  const scene = [...below, ...legs.flatMap(g => legItems(g.spec, 0)), ...above, ...heads.flatMap(g => g.items)];
-  scene.parts = { below, above, legs, heads };
+  const legs = groups.filter(g => g.kind === "leg"), heads = groups.filter(g => g.kind === "head"), props = groups.filter(g => g.kind === "prop");
+  // z: 0 = under every body; z: 3 = a prop's rest pose, drawn by the animator rather than the layers
+  const below = flat.filter(it => it.z === 0), above = flat.filter(it => it.z !== 0 && it.z !== 3), propRest = flat.filter(it => it.z === 3);
+  const scene = [...below, ...legs.flatMap(g => legItems(g.spec, 0)), ...above, ...propRest, ...heads.flatMap(g => g.items)];
+  scene.parts = { below, above, legs, heads, props };
   return scene;
 }
 

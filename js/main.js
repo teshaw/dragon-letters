@@ -28,7 +28,7 @@ function draw() {
   bgLow.width = bgHigh.width = cv.width; bgLow.height = bgHigh.height = cv.height;
   const seed = parseInt($("seed").value, 10) || 0;
   const wings = $("wstyle").value, horn = $("hornshape").value;
-  const opts = { body: currentBody(), theme: currentTheme(), custom: customColours(), wings: wings !== "none", style: wings, pos: $("wpos").value / 100, size: $("wsize").value / 100, sweep: $("wsweep").value * Math.PI / 180, side: $("wside").value, scales: $("scales").value, density: +$("density").value,
+  const opts = { body: currentBody(), headShape: $("headtype").value, theme: currentTheme(), custom: customColours(), wings: wings !== "none", style: wings, pos: $("wpos").value / 100, size: $("wsize").value / 100, sweep: $("wsweep").value * Math.PI / 180, side: $("wside").value, scales: $("scales").value, density: +$("density").value,
     hornShape: horn === "none" ? "swept" : horn, horns: horn === "none" ? 0 : +$("horns").value, hornSize: $("hornsize").value / 100, ears: $("ears").value,
     tailFin: $("tailfin").value, crest: $("crest").value, belly: $("belly").value, neck: $("neck").value / 100 };
   showRelevant(opts);

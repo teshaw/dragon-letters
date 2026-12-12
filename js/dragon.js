@@ -69,7 +69,7 @@ export function buildDragon(path, key, pal, unit, maxhw, step, opts) {
   const crest = !opts.crest || opts.crest === "auto" ? B.crest : opts.crest;
   const feat = { path, T, N, hw, n, maxhw, pal, step };
   items.push(...buildCrest(feat, crest, sub("crest")));
-  items.push(...buildTailFin(feat, opts.tailFin));
+  items.push(...buildTailFin(feat, !opts.tailFin || opts.tailFin === "auto" ? B.tail : opts.tailFin));
 
   // Body: dark outline layer, then lighter bands that narrow to a highlight shifted toward the light,
   // each coloured by position along the body (tail colour -> head colour)
@@ -90,9 +90,9 @@ export function buildDragon(path, key, pal, unit, maxhw, step, opts) {
   // Level of detail (set from the text length, see scene.js): long texts drop the finest skin and belly detail
   const lod = opts.lod ?? 0;
   if (lod < 2) items.push(...buildScales({ path, N, hw, lit, n, step, maxhw, pal, light: LIGHT }, opts.scales ?? "chevron", lod ? Math.max(1, Math.floor((opts.density ?? 2) / 2)) : opts.density ?? 2, sub("scales")));
-  if (!lod) items.push(...buildBelly({ ...feat, lit }, opts.belly));
+  if (!lod) items.push(...buildBelly({ ...feat, lit }, !opts.belly || opts.belly === "auto" ? B.belly : opts.belly));
   const hh = maxhw * 1.15 * Math.sqrt(Math.max(1, neck / .6)), hp = path[n - 1]; // a thick neck gets a bigger head to match
   items.push({ k: "group", kind: "head", x: hp[0], y: hp[1], dx: T[n - 1][0], dy: T[n - 1][1], h: hh,
-    pivot: [hp[0] - T[n - 1][0] * hh * .25, hp[1] - T[n - 1][1] * hh * .25], items: buildHead(hp, T[n - 1], hh, pal, { ...opts, whiskers: !!B.whiskers, head: B.head }) });
+    pivot: [hp[0] - T[n - 1][0] * hh * .25, hp[1] - T[n - 1][1] * hh * .25], items: buildHead(hp, T[n - 1], hh, pal, { ...opts, whiskers: !!B.whiskers, head: opts.headShape && opts.headShape !== "auto" ? opts.headShape : B.head }) });
   return items;
 }

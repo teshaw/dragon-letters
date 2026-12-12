@@ -17,11 +17,25 @@ function taper(C, w0, pow = 1) {
 }
 const bez2 = (p0, p1, p2, m = 12) => Array.from({ length: m + 1 }, (_, k) => { const t = k / m, u = 1 - t; return [u * u * p0[0] + 2 * u * t * p1[0] + t * t * p2[0], u * u * p0[1] + 2 * u * t * p1[1] + t * t * p2[1]]; });
 
-// Horn layouts by count: base [x, y]; direction [back, out] (length ~1.14 head units: the swept horn's reach at size 1);
-// relative size. y = 0 is the midline. The first pair is the original horn pair.
-const PAIR = [[[0, .45], [.9, .7], 1], [[.32, .52], [.66, .93], .75], [[-.18, .3], [1.07, .39], .62]];
-const CENTRE = [[.3, 0], [-1, 0], .9]; // a lone horn points forward from the forehead, unicorn-style, over the head
-const HORN_LAYOUT = { 0: [], 1: [CENTRE], 2: [PAIR[0]], 3: [CENTRE, PAIR[0]], 4: [PAIR[0], PAIR[1]], 6: PAIR };
+// Horns are placed from the head shape. A horn layout is [base, direction, size] per horn, with base [x, y] on the skull:
+// y is the skull's half-width at that x (a little in from the edge), so horns always grow out of the head. The whole set
+// scales with the head's width, so a slim serpent head gets small horns and a broad basilisk head gets bigger ones.
+// Direction is [back, out] (about 1.14 head units at size 1). The first pair is the original horn pair.
+const halfWidth = (outline, x) => {
+  for (let i = 1; i < outline.length; i++) {
+    const [x0, y0] = outline[i - 1], [x1, y1] = outline[i];
+    if (x >= x0 && x <= x1) return y0 + (y1 - y0) * (x - x0) / (x1 - x0 || 1);
+  }
+  return 0;
+};
+function hornLayout(hd, count) {
+  const ax = hd.horn ?? 0, sc = Math.min(1.25, Math.max(.75, Math.max(...hd.outline.map(p => p[1])) / .6));
+  const pair = (dx, back, out, rel) => { const x = ax + dx; return [[x, halfWidth(hd.outline, x) * .75], [back, out], rel]; };
+  const P0 = pair(0, .9, .7, 1), P1 = pair(.32, .66, .93, .75), P2 = pair(-.18, 1.07, .39, .62);
+  const C = [[ax + .3, 0], [-1, 0], .9]; // a lone horn points forward from the forehead, unicorn-style, over the head
+  const layouts = { 0: [], 1: [C], 2: [P0], 3: [C, P0], 4: [P0, P1], 6: [P0, P1, P2] };
+  return { list: layouts[count] || layouts[2], scale: sc };
+}
 
 // One horn as shapes in head coordinates. s = +1 / -1 for the side, 0 on the midline.
 function horn(shape, [bx, by], [db, dout], k, s, pal) {
@@ -90,20 +104,23 @@ function ear(shape, s, pal) {
 // Head types, chosen by body preset. outline: half the skull from the back (x = -.3) to the snout tip (last point, y = 0),
 // in head units; eye: [x, y] of one eye; eyeR: eye size; nostril: [x, y]; brow: a heavy brow ridge; spurs: jaw spurs.
 export const HEADS = {
-  classic:  { outline: [[-.34, 0], [-.3, .3], [-.18, .52], [-.02, .6], [.25, .64], [.55, .55], [.85, .4], [1.25, .3], [1.62, .25], [1.86, .16], [1.95, 0]], eye: [.6, .36], eyeR: 1, nostril: [1.72, .11], brow: true, spurs: true },
-  serpent:  { outline: [[-.3, 0], [-.26, .24], [-.12, .36], [.2, .38], [.7, .3], [1.3, .2], [1.85, .1], [2.15, 0]], eye: [.55, .29], eyeR: .85, nostril: [2, .07], brow: false, spurs: false },
-  wyvern:   { outline: [[-.3, 0], [-.26, .36], [-.06, .56], [.3, .56], [.75, .4], [1.3, .26], [1.8, .16], [2.1, 0]], eye: [.6, .34], eyeR: 1, nostril: [1.95, .09], brow: true, spurs: true },
-  naga:     { outline: [[-.26, 0], [-.2, .34], [.04, .5], [.4, .5], [.8, .4], [1.15, .3], [1.4, 0]], eye: [.5, .38], eyeR: 1.2, nostril: [1.28, .1], brow: false, spurs: false },
-  wyrm:     { outline: [[-.3, 0], [-.3, .5], [-.1, .7], [.4, .72], [.9, .62], [1.3, .5], [1.5, .2], [1.55, 0]], eye: [.62, .4], eyeR: .9, nostril: [1.38, .14], brow: false, spurs: true },
-  lindworm: { outline: [[-.3, 0], [-.28, .5], [0, .7], [.5, .68], [.9, .5], [1.1, .25], [1.15, 0]], eye: [.5, .4], eyeR: 1.15, nostril: [1.02, .12], brow: false, spurs: false },
-  basilisk: { outline: [[-.4, 0], [-.36, .6], [-.1, .85], [.4, .88], [.9, .75], [1.2, .45], [1.25, 0]], eye: [.5, .5], eyeR: 1.3, nostril: [1.1, .15], brow: true, spurs: true },
-  eastern:  { outline: [[-.3, 0], [-.25, .22], [0, .33], [.5, .32], [1.1, .24], [1.7, .16], [2.1, 0]], eye: [.7, .27], eyeR: .95, nostril: [1.98, .08], brow: true, spurs: false },
-  six:      { outline: [[-.3, 0], [-.2, .45], [.2, .6], [.7, .55], [1.1, .4], [1.45, .22], [1.6, 0]], eye: [.55, .38], eyeR: 1, nostril: [1.5, .11], brow: true, spurs: true },
+  classic:  { outline: [[-.34, 0], [-.3, .3], [-.18, .52], [-.02, .6], [.25, .64], [.55, .55], [.85, .4], [1.25, .3], [1.62, .25], [1.86, .16], [1.95, 0]], eye: [.6, .36], eyeR: 1, nostril: [1.72, .11], brow: true, spurs: true, horn: 0 },
+  serpent:  { outline: [[-.3, 0], [-.26, .24], [-.12, .36], [.2, .38], [.7, .3], [1.3, .2], [1.85, .1], [2.15, 0]], eye: [.55, .29], eyeR: .85, nostril: [2, .07], brow: false, spurs: false, horn: 0.05 },
+  wyvern:   { outline: [[-.3, 0], [-.26, .36], [-.06, .56], [.3, .56], [.75, .4], [1.3, .26], [1.8, .16], [2.1, 0]], eye: [.6, .34], eyeR: 1, nostril: [1.95, .09], brow: true, spurs: true, horn: 0.1 },
+  naga:     { outline: [[-.26, 0], [-.2, .34], [.04, .5], [.4, .5], [.8, .4], [1.15, .3], [1.4, 0]], eye: [.5, .38], eyeR: 1.2, nostril: [1.28, .1], brow: false, spurs: false, horn: 0.1 },
+  wyrm:     { outline: [[-.3, 0], [-.3, .5], [-.1, .7], [.4, .72], [.9, .62], [1.3, .5], [1.5, .2], [1.55, 0]], eye: [.62, .4], eyeR: .9, nostril: [1.38, .14], brow: false, spurs: true, horn: -0.05 },
+  lindworm: { outline: [[-.3, 0], [-.28, .5], [0, .7], [.5, .68], [.9, .5], [1.1, .25], [1.15, 0]], eye: [.5, .4], eyeR: 1.15, nostril: [1.02, .12], brow: false, spurs: false, horn: 0 },
+  basilisk: { outline: [[-.4, 0], [-.36, .6], [-.1, .85], [.4, .88], [.9, .75], [1.2, .45], [1.25, 0]], eye: [.5, .5], eyeR: 1.3, nostril: [1.1, .15], brow: true, spurs: true, horn: 0.1 },
+  eastern:  { outline: [[-.3, 0], [-.25, .22], [0, .33], [.5, .32], [1.1, .24], [1.7, .16], [2.1, 0]], eye: [.7, .27], eyeR: .95, nostril: [1.98, .08], brow: true, spurs: false, horn: 0.3 },
+  six:      { outline: [[-.3, 0], [-.2, .45], [.2, .6], [.7, .55], [1.1, .4], [1.45, .22], [1.6, 0]], eye: [.55, .38], eyeR: 1, nostril: [1.5, .11], brow: true, spurs: true, horn: 0.05 },
 };
 
-// a: { body, hornShape, horns, hornSize, ears }
+// Names for the head type menu
+export const HEAD_NAMES = { classic: "Classic", wyvern: "Long snout", serpent: "Slender", naga: "Small, wide-set", wyrm: "Blunt", lindworm: "Round", basilisk: "Broad, plated", eastern: "Eastern", six: "Broad, spurred" };
+
+// a: { head, body, hornShape, horns, hornSize, ears, whiskers }
 export function buildHead(p, d, h, pal, a) {
-  const nx = -d[1], ny = d[0];
+  const nx = -d[1], ny = d[0], hd = HEADS[a.head] || HEADS.classic;
   const W = (x, y) => [p[0] + d[0] * x * h + nx * y * h, p[1] + d[1] * x * h + ny * y * h];
   const toPage = it => ({ ...it, pts: it.pts.map(([x, y]) => W(x, y)) }); // horns and ears are polys and lines only
   const items = [];
@@ -111,15 +128,15 @@ export function buildHead(p, d, h, pal, a) {
   if (a.ears && a.ears !== "none") for (const s of [-1, 1]) items.push(...ear(a.ears, s, pal).map(toPage));
   // Paired horns go under the head shape; a lone central horn lies over it, pointing forward (curls and sideways
   // bows look wrong on the midline, so curved and ram become a straight unicorn horn there)
-  const shape = a.hornShape || "swept", horns = HORN_LAYOUT[a.horns ?? 2] || HORN_LAYOUT[2], over = [];
+  const shape = a.hornShape || "swept", { list: horns, scale } = hornLayout(hd, a.horns ?? 2), over = [];
   for (const [base, dir, rel] of horns) {
-    const k = rel * (a.hornSize ?? 1);
+    const k = rel * (a.hornSize ?? 1) * scale;
     if (!base[1]) { over.push(...horn(shape === "ram" || shape === "curved" ? "straight" : shape, base, dir, k * .8, 0, pal).map(toPage)); continue; }
     for (const s of [-1, 1]) items.push(...horn(shape, [base[0], s * base[1]], dir, k, s, pal).map(toPage));
   }
   // Head seen from above: skull and cheeks, a snout that ends in a rounded nose. The shape, eye and nostril positions
   // come from the head type (see HEADS); one side is smoothed and mirrored so both sides match.
-  const hd = HEADS[a.head] || HEADS.classic, L = hd.outline[hd.outline.length - 1][0], R = hd.eyeR;
+  const L = hd.outline[hd.outline.length - 1][0], R = hd.eyeR;
   const half = chaikin(hd.outline, 3);
   const outline = [...half.map(([x, y]) => W(x, -y)), ...half.slice().reverse().map(([x, y]) => W(x, y))];
   const skin = pal.head, lite = mix(pal.head, pal.belly, .35), dark = mix(pal.head, pal.line, .35);

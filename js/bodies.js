@@ -5,16 +5,17 @@
 // crest:   the back ridge used when Back is "Auto"; whiskers: long flowing whiskers on the head
 // scales, density: the skin the preset suits (set when the body is picked; the Skin controls can still change it)
 // head: the head type (see HEADS in head.js)
+// tail, belly: the tail fin and belly pattern (Auto in the Customize panel uses these)
 export const BODIES = {
-  serpent:  { name: "Serpent",    group: "Legless", desc: "Long and legless, coiling like a sea serpent.", legs: [], girth: .065, crest: "spikes", scales: "overlap", density: 2, head: "serpent" },
-  naga:     { name: "Naga",       group: "Legless", desc: "Slender and legless, with a mane and long whiskers.", legs: [], girth: .05, crest: "mane", whiskers: true, scales: "round", density: 4, head: "naga" },
-  wyrm:     { name: "Wyrm",       group: "Legless", desc: "Heavy and legless, with a ridge of spikes down the back.", legs: [], girth: .078, crest: "spikes", scales: "diamond", density: 2, head: "wyrm" },
-  lindworm: { name: "Lindworm",   group: "Legs",    desc: "Thick, with one short pair of legs far back.", legs: [.12], girth: .068, legLen: 2.6, claws: 3, crest: "spikes", scales: "organic", density: 3, head: "lindworm" },
-  wyvern:   { name: "Two-legged", group: "Legs",    desc: "Upright on two legs; the wings are its forelimbs.", legs: [.3], girth: .065, legLen: 3.2, claws: 3, crest: "spikes", armWings: true, scales: "overlap", density: 3, head: "wyvern" },
-  drake:    { name: "Four-legged", group: "Legs",   desc: "A classic four-legged drake with a pair of legs front and back.", legs: [.74, .26], girth: .072, legLen: 3.2, claws: 3, crest: "spikes", scales: "chevron", density: 2, head: "classic" },
-  basilisk: { name: "Basilisk",   group: "Legs",    desc: "Stocky and low, with short thick legs and a plated back.", legs: [.72, .28], girth: .085, legLen: 2.3, claws: 4, crest: "plates", scales: "diamond", density: 4, head: "basilisk" },
-  eastern:  { name: "Eastern",    group: "Legs",    desc: "A long, slender eastern dragon with a mane, whiskers and four legs.", legs: [.72, .28], girth: .05, legLen: 2.4, claws: 4, crest: "mane", whiskers: true, scales: "chevron", density: 3, head: "eastern" },
-  six:      { name: "Six-legged", group: "Legs",    desc: "Three pairs of legs along a long, low body.", legs: [.85, .55, .25], girth: .066, legLen: 2.6, claws: 3, crest: "hooks", scales: "round", density: 2, head: "six" },
+  serpent:  { name: "Serpent",    group: "Legless", desc: "Long and legless, coiling like a sea serpent.", legs: [], girth: .065, crest: "spikes", scales: "overlap", density: 2, head: "serpent", tail: "none", belly: "smooth" },
+  naga:     { name: "Naga",       group: "Legless", desc: "Slender and legless, with a mane and long whiskers.", legs: [], girth: .05, crest: "mane", whiskers: true, scales: "round", density: 4, head: "naga", tail: "tuft", belly: "rings" },
+  wyrm:     { name: "Wyrm",       group: "Legless", desc: "Heavy and legless, with a ridge of spikes down the back.", legs: [], girth: .078, crest: "spikes", scales: "diamond", density: 2, head: "wyrm", tail: "finned", belly: "plates" },
+  lindworm: { name: "Lindworm",   group: "Legs",    desc: "Thick, with one short pair of legs far back.", legs: [.12], girth: .068, legLen: 2.6, claws: 3, crest: "spikes", scales: "organic", density: 3, head: "lindworm", tail: "spade", belly: "fine" },
+  wyvern:   { name: "Two-legged", group: "Legs",    desc: "Upright on two legs; the wings are its forelimbs.", legs: [.3], girth: .065, legLen: 3.2, claws: 3, crest: "spikes", armWings: true, scales: "overlap", density: 3, head: "wyvern", tail: "spade", belly: "smooth" },
+  drake:    { name: "Four-legged", group: "Legs",   desc: "A classic four-legged drake with a pair of legs front and back.", legs: [.74, .26], girth: .072, legLen: 3.2, claws: 3, crest: "spikes", scales: "chevron", density: 2, head: "classic", tail: "none", belly: "fine" },
+  basilisk: { name: "Basilisk",   group: "Legs",    desc: "Stocky and low, with short thick legs and a plated back.", legs: [.72, .28], girth: .085, legLen: 2.3, claws: 4, crest: "plates", scales: "diamond", density: 4, head: "basilisk", tail: "spade", belly: "plates" },
+  eastern:  { name: "Eastern",    group: "Legs",    desc: "A long, slender eastern dragon with a mane, whiskers and four legs.", legs: [.72, .28], girth: .05, legLen: 2.4, claws: 4, crest: "mane", whiskers: true, scales: "chevron", density: 3, head: "eastern", tail: "tuft", belly: "rings" },
+  six:      { name: "Six-legged", group: "Legs",    desc: "Three pairs of legs along a long, low body.", legs: [.85, .55, .25], girth: .066, legLen: 2.6, claws: 3, crest: "hooks", scales: "round", density: 2, head: "six", tail: "fan", belly: "fine" },
 };
 export const bodyOf = id => BODIES[id] || BODIES.serpent;
 
