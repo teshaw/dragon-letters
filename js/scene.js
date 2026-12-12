@@ -1,0 +1,66 @@
+import { LETTERS, WIDTH, wOf } from "./letters.js";
+import { rngFor } from "./random.js";
+import { makePalette } from "./color.js";
+import { chaikin, resample } from "./geometry.js";
+import { buildDragon } from "./dragon.js";
+import { legItems } from "./legs.js";
+
+export function buildScene(text, seed, opts, W, H, wrap) {
+  const words = text.toUpperCase().split(/\s+/).map(w => [...w].filter(c => LETTERS[c])).filter(w => w.length);
+  if (!words.length) { const e = []; e.parts = { below: [], above: [], legs: [], heads: [] }; return e; }
+  const gap = .45, sp = WIDTH[" "] + 2 * gap;
+  const wwidth = w => w.reduce((s, c) => s + wOf(c), 0) + gap * (w.length - 1);
+  const lwidth = line => line.reduce((s, w) => s + wwidth(w), 0) + sp * (line.length - 1);
+  const pack = maxw => {
+    const lines = [[]]; let cur = 0;
+    for (const w of words) {
+      const ww = wwidth(w), last = lines[lines.length - 1];
+      if (!last.length) { last.push(w); cur = ww; }
+      else if (wrap && cur + sp + ww > maxw) { lines.push([w]); cur = ww; }
+      else { last.push(w); cur += sp + ww; }
+    }
+    return lines;
+  };
+  const lineGap = 1.45;
+  let lines, unit;
+  if (wrap) {
+    unit = H * .6;
+    for (;;) {
+      lines = pack(W * .9 / unit);
+      const fits = Math.max(...words.map(wwidth)) * unit <= W * .9 && ((lines.length - 1) * lineGap + 1) * unit <= H * .9;
+      if (fits || unit < 10) break;
+      unit *= .93;
+    }
+  } else {
+    lines = pack(0);
+    unit = Math.min(H * .6, W * .9 / lwidth(lines[0]));
+  }
+  const pitch = unit * lineGap, top = (H - ((lines.length - 1) * pitch + unit)) / 2;
+  const maxhw = unit * ({ eastern: .05, drake: .072 }[opts.body] || .065), step = unit * .035, baseHue = rngFor(seed)();
+  const items = []; let i = 0;
+  lines.forEach((line, li) => {
+    let x = (W - lwidth(line) * unit) / 2;
+    const y0 = top + li * pitch;
+    for (const word of line) {
+      for (const c of word) {
+        const w = wOf(c), pal = makePalette(opts.theme, i, baseHue);
+        LETTERS[c].forEach((stroke, si) => {
+          const rng = rngFor(`${seed}-${i}-${si}`);
+          const pts = stroke.map(([px, py]) => [x + px * w * unit, y0 + py * unit]);
+          const path = resample(chaikin(pts), step);
+          if (rng() < .5) path.reverse();
+          items.push(...buildDragon(path, rng, pal, unit, maxhw, step, opts));
+        });
+        x += (w + gap) * unit; i++;
+      }
+      x += (WIDTH[" "] + gap) * unit;
+    }
+  });
+  // Layers, back to front: wings | legs (animated) | bodies | heads (animated). `scene` itself is the flat rest-pose list.
+  const groups = items.filter(it => it.k === "group"), flat = items.filter(it => it.k !== "group");
+  const legs = groups.filter(g => g.kind === "leg"), heads = groups.filter(g => g.kind === "head");
+  const below = flat.filter(it => it.z === 0), above = [...flat.filter(it => it.z !== 0 && it.z !== 2), ...flat.filter(it => it.z === 2)]; // z: 2 (wing arms) goes over the bodies
+  const scene = [...below, ...legs.flatMap(g => legItems(g.spec, 0)), ...above, ...heads.flatMap(g => g.items)];
+  scene.parts = { below, above, legs, heads };
+  return scene;
+}
