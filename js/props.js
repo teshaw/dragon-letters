@@ -81,11 +81,16 @@ const flame = (P, cx, base, h, wd, sway, col, scale = 1) => {
 };
 
 // Build a prop: P is the glyph mapper; the rest is in glyph units
-const prop = (w, build, moving) => ({
-  w,
-  build: (x, y, u, pal, rng) => build(gl(x, y, u, w), u, pal, rng),
-  moving: moving && ((x, y, u, pal, ph, t) => moving(gl(x, y, u, w), u, pal, ph, t)),
-});
+// o.lsb / o.rsb: extra space before and after the glyph (in letter widths), so a glyph can sit closer to one neighbour;
+// o.tight: sits flush against another tight glyph (brackets, #) with almost no gap
+const prop = (w, build, moving, o = {}) => {
+  const lsb = o.lsb ?? 0;
+  return {
+    w: w + lsb + (o.rsb ?? 0), tight: !!o.tight,
+    build: (x, y, u, pal, rng) => build(gl(x + lsb * u, y, u, w), u, pal, rng),
+    moving: moving && ((x, y, u, pal, ph, t) => moving(gl(x + lsb * u, y, u, w), u, pal, ph, t)),
+  };
+};
 
 export const PROPS = {
   // "." a small treasure chest, low on the baseline
@@ -178,8 +183,9 @@ export const PROPS = {
   ")": prop(.3, (P, u, pal) => crescent(P, bez([.2, 0], [1.04, .5], [.2, 1]), .085, pal, u)),
 
   // "[" and "]": stone towers with battlements, mirrored
-  "[": prop(.6, (P, u, pal) => tower(P, u, pal, false)),
-  "]": prop(.6, (P, u, pal) => tower(P, u, pal, true)),
+  // the open side faces the dragons inside, so the space sits on the outside (lsb for "[", rsb for "]")
+  "[": prop(.62, (P, u, pal) => tower(P, u, pal, false), undefined, { lsb: .22, tight: true }),
+  "]": prop(.62, (P, u, pal) => tower(P, u, pal, true), undefined, { rsb: .22, tight: true }),
 
   // "{" and "}": wrought-iron scrolls around a gem at the point
   "{": prop(.4, (P, u, pal) => scroll(P, u, pal, false)),
@@ -214,7 +220,7 @@ export const PROPS = {
     // the housing, drawn last so it covers the bar tops
     out.push(...solid([P(0, -.02), P(1, -.02), P(1, .3), P(0, .3)], mix(pal.tail, pal.belly, .35), pal, u, 1.6));
     return out;
-  }),
+  }, { tight: true }),
 
   // "+" a shield with a cross
   "+": prop(.6, (P, u, pal) => {
@@ -229,13 +235,14 @@ export const PROPS = {
 
   // "'" a flame (the flame flickers)
   "'": prop(.22, () => [], (P, u, pal, ph, t) => {
-    const f = .26 + .04 * Math.sin(ph + t * 11), sway = .03 * Math.sin(ph + t * 6);
-    return [flame(P, .5, .36, f, .14, sway, FLAME), flame(P, .5, .36, f * .6, .07, sway * .5, FLAME_HOT)];
+    const f = .17 + .03 * Math.sin(ph + t * 11), sway = .02 * Math.sin(ph + t * 6);
+    return [flame(P, .5, .22, f, .1, sway, FLAME), flame(P, .5, .22, f * .6, .05, sway * .5, FLAME_HOT)];
   }),
 
   // '"' two torches, the flames flicker
-  '"': prop(.5, (P, u, pal) => [0.25, 0.75].flatMap(cx => [line([P(cx, .42), P(cx, 1)], WOOD, Math.max(2, u * .07)), ...solid([P(cx - .1, .36), P(cx + .1, .36), P(cx + .06, .46), P(cx - .06, .46)], "#5a5f6b", pal, u, 1)]),
-    (P, u, pal, ph, t) => [0.25, 0.75].flatMap((cx, k) => { const f = .3 + .05 * Math.sin(ph + k + t * 10); return [flame(P, cx, .36, f, .09, .02 * Math.sin(ph + k + t * 7), FLAME), flame(P, cx, .36, f * .55, .045, 0, FLAME_HOT)]; })),
+  // two small torches at the top of the line, like the marks of a quote
+  '"': prop(.4, (P, u, pal) => [0.25, 0.75].flatMap(cx => [line([P(cx, .24), P(cx, .46)], WOOD, Math.max(1.6, u * .045)), ...solid([P(cx - .07, .18), P(cx + .07, .18), P(cx + .045, .26), P(cx - .045, .26)], "#5a5f6b", pal, u, 1)]),
+    (P, u, pal, ph, t) => [0.25, 0.75].flatMap((cx, k) => { const f = .15 + .03 * Math.sin(ph + k + t * 10); return [flame(P, cx, .18, f, .05, .015 * Math.sin(ph + k + t * 7), FLAME), flame(P, cx, .18, f * .55, .025, 0, FLAME_HOT)]; })),
 
   // "-" a bone lying on its side
   "-": prop(.5, (P, u, pal) => {
@@ -281,9 +288,9 @@ export const PROPS = {
 // A treasure-style stone tower for "[" (and mirrored for "]"): battlements on top, a slit window
 function tower(P, u, pal, mirror) {
   const m = x => mirror ? 1 - x : x, Q = (x, y) => P(m(x), y), stone = mix(pal.tail, pal.belly, .35), out = [];
-  out.push(...solid([Q(.12, .14), Q(.78, .14), Q(.78, 1.02), Q(.12, 1.02)], stone, pal, u, 1.6));
-  out.push(...scaleMarks(Q, .16, .2, .74, .6, pal, u)); // scale marks on the stone
-  for (const x0 of [.12, .4, .64]) out.push(...solid([Q(x0, 0), Q(x0 + .16, 0), Q(x0 + .16, .14), Q(x0, .14)], stone, pal, u, 1.4)); // merlons
+  out.push(...solid([Q(.04, .14), Q(.98, .14), Q(.98, 1.02), Q(.04, 1.02)], stone, pal, u, 1.6));
+  out.push(...scaleMarks(Q, .1, .2, .92, .6, pal, u)); // scale marks on the stone
+  for (const x0 of [.04, .4, .72]) out.push(...solid([Q(x0, 0), Q(x0 + .22, 0), Q(x0 + .22, .14), Q(x0, .14)], stone, pal, u, 1.4)); // merlons
   out.push({ k: "poly", pts: [Q(.4, .34), Q(.5, .34), Q(.5, .52), Q(.4, .52)], fill: "#1b1714", line: pal.line, w: 1 }); // window
   out.push(line([Q(.12, .7), Q(.78, .7)], pal.line + "88", 1));
   return out;

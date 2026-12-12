@@ -11,16 +11,33 @@ import { bodyOf } from "./bodies.js";
 export function buildScene(text, seed, opts, W, H, wrap = "auto") {
   const words = text.toUpperCase().split(/\s+/).map(w => [...w].filter(c => LETTERS[c] || PROPS[c])).filter(w => w.length);
   if (!words.length) { const e = []; e.parts = { below: [], above: [], legs: [], heads: [], props: [] }; return e; }
-  const gap = .45, sp = WIDTH[" "] + 2 * gap;
-  const wwidth = w => w.reduce((s, c) => s + wOf(c), 0) + gap * (w.length - 1);
-  const lwidth = line => line.reduce((s, w) => s + wwidth(w), 0) + sp * (line.length - 1);
+  const gap = .45, tightGap = .04, sp = WIDTH[" "] + 2 * gap;
+  // Gap between two glyphs in a word: brackets and # fit together with almost no gap; everything else gets the usual gap
+  const gapAfter = (a, b) => PROPS[a]?.tight && PROPS[b]?.tight ? tightGap : gap;
+  const wwidth = w => w.reduce((s, c, k) => s + wOf(c) + (k < w.length - 1 ? gapAfter(c, w[k + 1]) : 0), 0);
+  // Space before a piece: a word boundary is a full space; a piece continuing a split word only has the glyph gap
+  const boundary = cont => cont ? gap : sp;
+  const lwidth = line => line.reduce((s, w, k) => s + wwidth(w) + (k ? boundary(w.cont) : 0), 0);
+  // A word wider than maxw is split across lines (only when wrapping); continuation pieces are flagged cont
+  const pieces = (w, maxw) => {
+    if (wwidth(w) <= maxw) return [w];
+    const chunks = []; let ch = [], acc = 0;
+    w.forEach((c, k) => {
+      const add = ch.length ? gapAfter(w[k - 1], c) + wOf(c) : wOf(c);
+      if (ch.length && acc + add > maxw) { chunks.push(ch); ch = [c]; acc = wOf(c); }
+      else { ch.push(c); acc += add; }
+    });
+    chunks.push(ch);
+    chunks.forEach((p, j) => { p.cont = j > 0; });
+    return chunks;
+  };
   const pack = maxw => { // maxw = Infinity: everything on one line
     const lines = [[]]; let cur = 0;
-    for (const w of words) {
-      const ww = wwidth(w), last = lines[lines.length - 1];
-      if (!last.length) { last.push(w); cur = ww; }
-      else if (cur + sp + ww > maxw) { lines.push([w]); cur = ww; }
-      else { last.push(w); cur += sp + ww; }
+    for (const w of words) for (const p of pieces(w, maxw)) {
+      const ww = wwidth(p), last = lines[lines.length - 1];
+      if (!last.length) { last.push(p); cur = ww; }
+      else if (cur + boundary(p.cont) + ww > maxw) { lines.push([p]); cur = ww; }
+      else { last.push(p); cur += boundary(p.cont) + ww; }
     }
     return lines;
   };
@@ -30,7 +47,7 @@ export function buildScene(text, seed, opts, W, H, wrap = "auto") {
     let unit = H * .6, lines;
     for (;;) {
       lines = pack(W * .9 / unit);
-      const fits = Math.max(...words.map(wwidth)) * unit <= W * .9 && ((lines.length - 1) * lineGap + 1) * unit <= H * .9;
+      const fits = ((lines.length - 1) * lineGap + 1) * unit <= H * .9; // long words split, so only the height limits
       if (fits || unit < 10) break;
       unit *= .93;
     }
@@ -52,9 +69,11 @@ export function buildScene(text, seed, opts, W, H, wrap = "auto") {
   lines.forEach((line, li) => {
     let x = (W - lwidth(line) * unit) / 2;
     const y0 = top + li * pitch;
-    for (const word of line) {
-      for (const c of word) {
-        const w = wOf(c), pal = makePalette(opts.theme, i, baseHue, opts.custom);
+    line.forEach((word, wi) => {
+      // the trailing glyph gap is already in x; a word boundary adds a space and the gap, a split continuation adds nothing
+      if (wi) x += (word.cont ? 0 : WIDTH[" "] + gap) * unit;
+      word.forEach((c, k) => {
+        const w = wOf(c), pal = makePalette(opts.theme, i, baseHue, opts.custom), next = k < word.length - 1 ? gapAfter(c, word[k + 1]) : gap;
         if (PROPS[c]) { // a prop: its static shapes go in the layers; any moving parts are drawn each frame
           const prop = PROPS[c], rng = rngFor(`${seed}-${i}-p`), ph = rng() * 6.28;
           items.push(...prop.build(x, y0, unit, pal, rng).map(it => ({ ...it, z: 1 })));
@@ -62,7 +81,7 @@ export function buildScene(text, seed, opts, W, H, wrap = "auto") {
             items.push({ k: "group", kind: "prop", c, x, y: y0, unit, pal, ph });
             items.push(...prop.moving(x, y0, unit, pal, ph, 0).map(it => ({ ...it, z: 3 }))); // rest pose, for export only
           }
-          x += (w + gap) * unit; i++; continue;
+          x += (w + next) * unit; i++; return;
         }
         LETTERS[c].forEach((stroke, si) => {
           const rng = rngFor(`${seed}-${i}-${si}`);
@@ -71,10 +90,9 @@ export function buildScene(text, seed, opts, W, H, wrap = "auto") {
           if (rng() < .5) path.reverse();
           items.push(...buildDragon(path, `${seed}-${i}-${si}`, pal, unit, maxhw, step, { ...opts, lod }));
         });
-        x += (w + gap) * unit; i++;
-      }
-      x += (WIDTH[" "] + gap) * unit;
-    }
+        x += (w + next) * unit; i++;
+      });
+    });
   });
   // Layers, back to front: wing membranes | legs (animated) | bodies and static props | moving props | heads (animated).
   // `scene` itself is the flat rest-pose list, used for export.
