@@ -48,7 +48,7 @@ export function buildScene(text, seed, opts, W, H, wrap = "auto") {
     const y0 = top + li * pitch;
     for (const word of line) {
       for (const c of word) {
-        const w = wOf(c), pal = makePalette(opts.theme, i, baseHue);
+        const w = wOf(c), pal = makePalette(opts.theme, i, baseHue, opts.custom);
         LETTERS[c].forEach((stroke, si) => {
           const rng = rngFor(`${seed}-${i}-${si}`);
           const pts = stroke.map(([px, py]) => [x + px * w * unit, y0 + py * unit]);
@@ -61,11 +61,17 @@ export function buildScene(text, seed, opts, W, H, wrap = "auto") {
       x += (WIDTH[" "] + gap) * unit;
     }
   });
-  // Layers, back to front: wings | legs (animated) | bodies | heads (animated). `scene` itself is the flat rest-pose list.
+  // Layers, back to front: wing membranes | legs (animated) | bodies, each with its wing roots over it | heads (animated). `scene` itself is the flat rest-pose list.
   const groups = items.filter(it => it.k === "group"), flat = items.filter(it => it.k !== "group");
   const legs = groups.filter(g => g.kind === "leg"), heads = groups.filter(g => g.kind === "head");
-  const below = flat.filter(it => it.z === 0), above = [...flat.filter(it => it.z !== 0 && it.z !== 2), ...flat.filter(it => it.z === 2)]; // z: 2 (wing arms) goes over the bodies
+  const below = flat.filter(it => it.z === 0), above = flat.filter(it => it.z !== 0); // z: 0 = under every body
   const scene = [...below, ...legs.flatMap(g => legItems(g.spec, 0)), ...above, ...heads.flatMap(g => g.items)];
   scene.parts = { below, above, legs, heads };
   return scene;
+}
+
+// A few letters' worth of colours for a theme swatch: body tone and wing tone for letters 0..4, plus one eye colour
+export function themePreview(theme, seed, custom) {
+  const baseHue = rngFor(seed)();
+  return Array.from({ length: 5 }, (_, i) => makePalette(theme, i, baseHue, custom));
 }

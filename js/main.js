@@ -1,14 +1,14 @@
 // UI wiring: reads the controls, builds the scene, caches static layers and hands off to the animator
-import { BG } from "./color.js";
-import { buildScene } from "./scene.js";
+import { BG, THEMES, THEME_NAMES, CUSTOM_DEFAULT, mix } from "./color.js";
+import { buildScene, themePreview } from "./scene.js";
 import { paintItems } from "./paint.js";
-import { toSVG } from "./svg.js";
 import { createAnimator } from "./animation.js";
+import { FORMATS, PRO_GATING, locked, pixelSize, exportImage } from "./export.js";
 
 const $ = id => document.getElementById(id);
 const cv = $("cv"), ctx = cv.getContext("2d");
 let scene = [], size = [0, 0], queued = false;
-// Two cached layers (back: background and wings; front: bodies) so the legs and heads can be redrawn live between and above them
+// Two cached layers (back: background and wing membranes; front: bodies with their wing roots) so the legs and heads can be redrawn live between and above them
 const bgLow = document.createElement("canvas"), bgHigh = document.createElement("canvas");
 // Animation: still | idle (sway, no breath) | smoke | fire
 const ANIM = { still: { breath: "off", moves: false }, idle: { breath: "off", moves: true }, smoke: { breath: "smoke", moves: true }, fire: { breath: "fire", moves: true } };
@@ -23,7 +23,7 @@ function draw() {
   bgLow.width = bgHigh.width = cv.width; bgLow.height = bgHigh.height = cv.height;
   const seed = parseInt($("seed").value, 10) || 0;
   const wings = $("wstyle").value, horn = $("hornshape").value;
-  const opts = { body: $("bodystyle").value, theme: $("theme").value, wings: wings !== "none", style: wings, pos: $("wpos").value / 100, size: $("wsize").value / 100, sweep: $("wsweep").value * Math.PI / 180, side: $("wside").value, scales: $("scales").value, density: +$("density").value,
+  const opts = { body: $("bodystyle").value, theme: currentTheme(), custom: customColours(), wings: wings !== "none", style: wings, pos: $("wpos").value / 100, size: $("wsize").value / 100, sweep: $("wsweep").value * Math.PI / 180, side: $("wside").value, scales: $("scales").value, density: +$("density").value,
     hornShape: horn === "none" ? "swept" : horn, horns: horn === "none" ? 0 : +$("horns").value, hornSize: $("hornsize").value / 100, ears: $("ears").value,
     tailFin: $("tailfin").value, crest: $("crest").value, belly: $("belly").value, neck: $("neck").value / 100 };
   showRelevant(opts);
@@ -39,7 +39,8 @@ function schedule() { if (!queued) { queued = true; requestAnimationFrame(draw);
 
 // Hide the controls that don't apply right now (rows marked data-show="...")
 function showRelevant(opts) {
-  const show = { horns: opts.horns > 0, wings: opts.wings, scales: opts.scales !== "none" };
+  const show = { horns: opts.horns > 0, wings: opts.wings, scales: opts.scales !== "none", custom: opts.theme === "custom" };
+  updateSwatches(opts);
   for (const el of document.querySelectorAll("[data-show]")) el.hidden = !show[el.dataset.show];
 }
 
@@ -53,7 +54,7 @@ function setPanel(open) {
   try { localStorage.setItem("dragon-letters.panel", open ? "1" : "0"); } catch (e) { /* storage unavailable */ }
 }
 customize.addEventListener("click", () => setPanel(panel.hidden));
-document.addEventListener("keydown", e => { if (e.key === "Escape" && !panel.hidden) { setPanel(false); customize.focus(); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !panel.hidden && !$("savedlg").open) { setPanel(false); customize.focus(); } });
 try { if (localStorage.getItem("dragon-letters.panel") === "1") setPanel(true); } catch (e) { /* storage unavailable */ }
 $("reroll").addEventListener("click", () => { $("seed").value = Math.floor(Math.random() * 100000); schedule(); });
 new ResizeObserver(schedule).observe($("stage"));
@@ -65,18 +66,91 @@ $("mode").addEventListener("input", () => {
   if (v === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", v);
 });
 
-// SVG saving: Claude's download capability when hosted there, a normal browser download elsewhere
+// Colour themes: a chip per theme, each showing a few letters' colours and the eye colour; "Custom" opens its pickers
+const STORE = "dragon-letters.colours";
+const themesEl = $("themes");
+for (const t of THEMES) {
+  const label = document.createElement("label");
+  label.innerHTML = `<input type="radio" name="theme" value="${t}"><span class="sw" aria-hidden="true"></span><span class="nm">${THEME_NAMES[t]}</span>`;
+  label.title = THEME_NAMES[t];
+  themesEl.appendChild(label);
+}
+const currentTheme = () => (themesEl.querySelector("input:checked") || {}).value || "rainbow";
+const customColours = () => ({ body: $("cbody").value, accent: $("caccent").value, eye: $("ceye").value, vary: $("cvary").value / 100 });
+let swatchKey = "";
+function updateSwatches(opts) {
+  const seed = parseInt($("seed").value, 10) || 0, key = JSON.stringify([seed, opts.custom]);
+  if (key === swatchKey) return;
+  swatchKey = key;
+  for (const label of themesEl.children) {
+    const t = label.querySelector("input").value, pals = themePreview(t, seed, opts.custom), sw = label.querySelector(".sw");
+    sw.style.background = `conic-gradient(${pals.map((p, i) => `${mix(p.tail, p.head, .5)} ${i * 20}% ${i * 20 + 14}%, ${p.wing} ${i * 20 + 14}% ${(i + 1) * 20}%`).join(", ")})`;
+    sw.style.setProperty("--eye", pals[0].eye);
+  }
+}
+function saveColours() {
+  try { localStorage.setItem(STORE, JSON.stringify({ theme: currentTheme(), custom: customColours() })); } catch (e) { /* storage unavailable */ }
+}
+(() => {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(STORE) || "{}"); } catch (e) { /* storage unavailable or corrupt */ }
+  const c = { ...CUSTOM_DEFAULT, ...saved.custom };
+  $("cbody").value = c.body; $("caccent").value = c.accent; $("ceye").value = c.eye; $("cvary").value = Math.round(c.vary * 100);
+  const input = themesEl.querySelector(`input[value="${THEMES.includes(saved.theme) ? saved.theme : "rainbow"}"]`);
+  input.checked = true;
+})();
+themesEl.addEventListener("change", () => {
+  saveColours(); schedule();
+  if (currentTheme() === "custom") { setPanel(true); $("customcolours").open = true; }
+});
+for (const id of ["cbody", "caccent", "ceye", "cvary"]) $(id).addEventListener("input", saveColours);
+
+// Saving: a dialog with PNG sizes, SVG and a transparent-background option. High-resolution formats are marked "pro"
+// in export.js; while PRO_GATING is off they're free and unlabelled.
+const dlg = $("savedlg"), formatsEl = $("formats"), msg = $("savemsg");
+for (const f of FORMATS) {
+  const label = document.createElement("label");
+  label.innerHTML = `<input type="radio" name="format" value="${f.id}"><span>${f.label}</span>${PRO_GATING && f.tier === "pro" ? '<span class="pro">Pro</span>' : ""}<span class="dims"></span>`;
+  formatsEl.appendChild(label);
+}
+formatsEl.querySelector('input[value="png2"]').checked = true;
+const chosenFormat = () => FORMATS.find(f => f.id === (formatsEl.querySelector("input:checked") || {}).value) || FORMATS[0];
+function openSave() {
+  for (const label of formatsEl.children) {
+    const f = FORMATS.find(x => x.id === (label.querySelector("input") || {}).value);
+    if (!f) continue;
+    const [w, h] = pixelSize(size[0], size[1], f.scale || 1);
+    label.querySelector(".dims").textContent = f.kind === "svg" ? "scalable" : `${w} × ${h} px`;
+  }
+  msg.textContent = "";
+  dlg.showModal();
+}
+formatsEl.addEventListener("change", () => { msg.textContent = locked(chosenFormat()) ? "This size is part of Dragon Letters Pro." : ""; });
 (async () => {
   let dl = null;
   try { dl = await claude.use("downloads"); } catch (e) { /* not hosted in Claude */ }
   if (dl || typeof claude === "undefined") $("save").hidden = false;
-  $("save").addEventListener("click", () => {
-    const svg = toSVG(scene, size[0], size[1]);
-    if (dl) { dl.save({ filename: "dragon-letters.svg", data: svg }).catch(() => {}); return; }
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
-    a.download = "dragon-letters.svg";
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  $("save").addEventListener("click", openSave);
+  $("dosave").addEventListener("click", async () => {
+    const f = chosenFormat();
+    if (locked(f)) { msg.textContent = "This size is part of Dragon Letters Pro."; return; } // the place to offer an upgrade
+    const btn = $("dosave");
+    btn.disabled = true; msg.textContent = f.kind === "png" && f.scale > 2 ? "Rendering a large image…" : "";
+    try {
+      const { blob, filename, note } = await exportImage(f, scene, size[0], size[1], { transparent: $("transparent").checked });
+      let saved = false;
+      if (dl) { // hosted in Claude: SVG goes as text; PNG as a Blob if the host accepts it, else fall back to a normal download
+        try { await dl.save({ filename, data: f.kind === "svg" ? await blob.text() : blob }); saved = true; } catch (e) { /* fall back */ }
+      }
+      if (!saved) {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob); a.download = filename;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      }
+      msg.textContent = note || `Saved ${filename}.`;
+    } catch (e) {
+      msg.textContent = e.message || "Couldn't save the image.";
+    } finally { btn.disabled = false; }
   });
 })();

@@ -52,3 +52,29 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 #panel summary::before { content: "\25B8"; width: 1.2em; transition: transform .15s; }
 #panel details[open] > summary::before { transform: rotate(90deg); }
 #panel label { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); align-items: center; gap: 8px; min-height: 44px; font-size: 15px; }
+
+/* colour theme chips: a swatch of a few letters' colours with the eye colour as a dot */
+.themes { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.themes label { position: relative; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 10px 0 6px; border: 1px solid var(--line); border-radius: 22px; background: var(--bg); cursor: pointer; font-size: 15px; }
+.themes input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.themes .sw { width: 30px; height: 30px; border-radius: 50%; border: 1px solid #0006; position: relative; flex: none; }
+.themes .sw::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; background: var(--eye); border: 1px solid #000a; }
+.themes label:has(input:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.themes label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* only the chosen theme shows its name, which keeps the bar to one row; the others keep theirs for screen readers and on hover */
+.themes label:not(:has(input:checked)) .nm { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.themes label:not(:has(input:checked)) { padding: 0 6px; }
+#panel input[type=color] { width: 100%; height: 40px; padding: 2px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+
+/* save dialog */
+#savedlg { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--fg); padding: 16px 18px; max-width: min(440px, calc(100vw - 32px)); }
+#savedlg::backdrop { background: #0008; }
+#savedlg h2 { margin: 0 0 10px; font-size: 19px; }
+#savedlg fieldset { border: 0; padding: 0; margin: 0 0 8px; }
+#savedlg legend { font-weight: 600; margin-bottom: 4px; }
+#savedlg fieldset label, #savedlg .check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; }
+#savedlg input[type=radio], #savedlg input[type=checkbox] { width: 20px; height: 20px; margin: 0; flex: none; }
+#savedlg .dims { opacity: .7; font-size: 13px; margin-left: auto; white-space: nowrap; }
+#savedlg .pro { font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: var(--accent); color: var(--accent-fg); }
+#savedlg #savemsg { min-height: 1.3em; margin: 6px 0; font-size: 14px; }
+#savedlg .actions { display: flex; justify-content: flex-end; gap: 10px; }

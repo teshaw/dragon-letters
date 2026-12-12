@@ -13,15 +13,20 @@
   <label>Body
     <select id="bodystyle"><option value="serpent">Serpent</option><option value="drake">Four-legged</option><option value="wyvern">Two-legged</option><option value="eastern">Eastern</option></select>
   </label>
-  <label>Colour
-    <select id="theme"><option value="rainbow">Rainbow</option><option value="fire">Fire</option><option value="ice">Ice</option><option value="jade">Jade</option><option value="shadow">Shadow</option><option value="dark">Dark</option></select>
-  </label>
+  <div id="themes" class="themes" role="radiogroup" aria-label="Colour theme"></div>
   <button id="customize" aria-expanded="false" aria-controls="panel">Customize</button>
-  <button id="save" hidden>Save SVG</button>
+  <button id="save" hidden aria-haspopup="dialog">Save…</button>
 </header>
 <main>
   <div id="stage"><canvas id="cv"></canvas></div>
   <aside id="panel" hidden aria-label="Customize">
+    <details id="customcolours" data-show="custom" open>
+      <summary>Custom colours</summary>
+      <label>Body <input id="cbody" type="color" value="#2f8f6a"></label>
+      <label>Wings &amp; spikes <input id="caccent" type="color" value="#d9a441"></label>
+      <label>Eyes <input id="ceye" type="color" value="#ffcc33"></label>
+      <label>Variety <input id="cvary" type="range" min="0" max="100" value="40"></label>
+    </details>
     <details open>
       <summary>Head</summary>
       <label>Horns
@@ -82,6 +87,19 @@
     </details>
   </aside>
 </main>
+
+<dialog id="savedlg" aria-labelledby="savetitle">
+  <form method="dialog">
+    <h2 id="savetitle">Save image</h2>
+    <fieldset id="formats"><legend>Size and format</legend></fieldset>
+    <label class="check"><input id="transparent" type="checkbox"> Transparent background</label>
+    <p id="savemsg" role="status" aria-live="polite"></p>
+    <div class="actions">
+      <button value="cancel" formnovalidate>Close</button>
+      <button id="dosave" class="primary" type="button">Download</button>
+    </div>
+  </form>
+</dialog>
 
 <script type="module" src="js/main.js"></script>
 </body>

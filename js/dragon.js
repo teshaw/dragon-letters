@@ -26,8 +26,20 @@ export function buildDragon(path, rng, pal, unit, maxhw, step, opts) {
   const off = (i, k) => [path[i][0] + N[i][0] * hw[i] * k, path[i][1] + N[i][1] * hw[i] * k];
   const items = [];
 
-  if (opts.wings && n >= 14) items.push(...buildWings(path, T, N, hw, n, pal, unit, step, opts).map(it => it.z === 2 ? it : { ...it, z: 0 }));
-  if (n >= 10) for (const u of LEGS[opts.body] || []) items.push(...legSpecs(path, T, N, hw, n, pal, maxhw, rng, u, opts.body).map(spec => ({ k: "group", kind: "leg", spec })));
+  // Wings and legs form one body plan that moves with the wing Position and Size sliders:
+  // - two legs: the hips sit behind the wing roots, further back the bigger the wings; with arm-boned wings (bat,
+  //   feather) the legs also grow and shrink with the wings, arm and leg equally thick
+  // - four legs: the wings sit midway between the front and back pairs, which spread apart as the wings grow
+  const wings = opts.wings && n >= 14, size = opts.size ?? 1, pos = opts.pos ?? .38, clampU = u => Math.min(.9, Math.max(.06, u));
+  const wyvernWings = wings && opts.body === "wyvern";
+  const ls = wyvernWings && opts.style !== "fan" ? Math.min(1.3, Math.max(.75, Math.sqrt(size))) : 1;
+  let legsAt = LEGS[opts.body] || [];
+  if (wings && legsAt.length === 1) legsAt = [clampU(pos - (.08 + .07 * size))];
+  else if (wings && legsAt.length === 2) { const g = Math.max(.12, Math.min(.14 + .08 * size, .88 - pos, pos - .08)); legsAt = [clampU(pos + g), clampU(pos - g)]; }
+  // Wing parts marked z: 0 go under every body (like the legs); the rest lie over this dragon's own body only
+  const wingItems = wings ? buildWings(path, T, N, hw, n, pal, unit, step, { ...opts, limbW: wyvernWings ? maxhw * ls : 0 }) : [];
+  items.push(...wingItems.filter(it => it.z === 0));
+  if (n >= 10) for (const u of legsAt) items.push(...legSpecs(path, T, N, hw, n, pal, maxhw * ls, rng, u, opts.body).map(spec => ({ k: "group", kind: "leg", spec })));
   // Back crest ("auto": a mane for eastern dragons, spikes otherwise) and tail fin, both tucked under the body
   const crest = !opts.crest || opts.crest === "auto" ? (opts.body === "eastern" ? "mane" : "spikes") : opts.crest;
   const feat = { path, T, N, hw, n, maxhw, pal, step };
@@ -53,6 +65,7 @@ export function buildDragon(path, rng, pal, unit, maxhw, step, opts) {
   // Scales come after every other rng use, so switching scale style doesn't reshuffle spikes, legs or mane
   items.push(...buildScales({ path, N, hw, lit, n, step, maxhw, pal, light: LIGHT }, opts.scales ?? "chevron", opts.density ?? 2, rng));
   items.push(...buildBelly({ ...feat, lit }, opts.belly));
+  items.push(...wingItems.filter(it => it.z !== 0));
   const hh = maxhw * 1.15 * Math.sqrt(Math.max(1, neck / .6)), hp = path[n - 1]; // a thick neck gets a bigger head to match
   items.push({ k: "group", kind: "head", x: hp[0], y: hp[1], dx: T[n - 1][0], dy: T[n - 1][1], h: hh,
     pivot: [hp[0] - T[n - 1][0] * hh * .25, hp[1] - T[n - 1][1] * hh * .25], items: buildHead(hp, T[n - 1], hh, pal, opts) });

@@ -1,4 +1,4 @@
-import { wisp } from "./geometry.js";
+import { wisp, chaikin } from "./geometry.js";
 import { mix } from "./color.js";
 
 // Head coordinates: x runs forward toward the snout, y sideways, both in units of the head size h.
@@ -103,13 +103,34 @@ export function buildHead(p, d, h, pal, a) {
     if (!base[1]) { over.push(...horn(shape === "ram" || shape === "curved" ? "straight" : shape, base, dir, k * .8, 0, pal).map(toPage)); continue; }
     for (const s of [-1, 1]) items.push(...horn(shape, [base[0], s * base[1]], dir, k, s, pal).map(toPage));
   }
-  const half = [[-.2, .55], [.5, .6], [1.1, .38], [1.7, .24]];
-  items.push({ k: "poly", pts: [...half.map(([x, y]) => W(x, -y)), W(1.85, 0), ...half.slice().reverse().map(([x, y]) => W(x, y))], fill: pal.body, line: pal.line, w: 2 });
+  // Head seen from above: broad skull and cheeks behind the eyes, a pinch at the brow, then a long snout that ends in a
+  // rounded nose. One side is smoothed and mirrored so both sides match.
+  const half = chaikin([[-.34, 0], [-.3, .3], [-.18, .52], [-.02, .6], [.25, .64], [.55, .55], [.85, .4], [1.25, .3], [1.62, .25], [1.86, .16], [1.95, 0]], 3);
+  const outline = [...half.map(([x, y]) => W(x, -y)), ...half.slice().reverse().map(([x, y]) => W(x, y))];
+  const skin = pal.head, lite = mix(pal.head, pal.belly, .35), dark = mix(pal.head, pal.line, .35);
+  for (const s of [-1, 1]) { // cheek spurs at the back of the jaw, tucked under the head
+    for (const [bx, by, tx, ty] of [[-.08, .52, -.42, .86], [.18, .6, -.08, .9]]) items.push({ k: "poly", pts: [W(bx, s * (by - .12)), W(tx, s * ty), W(bx + .22, s * by)], fill: pal.spike, line: pal.line, w: 1.2 });
+  }
+  items.push({ k: "poly", pts: outline, fill: skin, line: pal.line, w: 2 });
+  // lit crown and snout ridge, like the bands along the body
+  const crown = chaikin([[-.15, .3], [.3, .4], [.8, .22], [1.4, .14], [1.8, .06]], 2);
+  items.push({ k: "poly", pts: [...crown.map(([x, y]) => W(x, -y)), ...crown.slice().reverse().map(([x, y]) => W(x, y))], fill: lite, line: "", w: 1 });
+  items.push({ k: "line", pts: [W(.95, 0), W(1.75, 0)], line: dark, w: Math.max(1, h * .05) });
   for (const s of [-1, 1]) {
-    const e = W(.6, s * .32), n = W(1.65, s * .1);
-    items.push({ k: "oval", x: e[0], y: e[1], r: h * .13, fill: pal.eye, line: pal.line });
-    items.push({ k: "oval", x: e[0], y: e[1], r: h * .06, fill: "#000000", line: "" });
-    items.push({ k: "oval", x: n[0], y: n[1], r: h * .05, fill: pal.line, line: "" });
+    const E = (x, y) => W(x, s * y), ex = .6, ey = .36;
+    // brow ridge: a heavy crescent over the inner side of the eye, low at the front, which gives the scowl
+    // almond eye, slanted down toward the snout: dark rim, iris with a brighter centre, slit pupil, a glint
+    const eye = (sc, y0 = 0) => { const pts = []; for (let j = 0; j < 16; j++) { const th = Math.PI * 2 * j / 16, x = Math.cos(th) * .17 * sc, y = Math.sin(th) * .1 * sc * (1 - .25 * Math.cos(th)); pts.push(E(ex + x, ey + y0 + y + x * .25)); } return pts; };
+    items.push({ k: "poly", pts: eye(1.15), fill: pal.line, line: "", w: 1 });
+    items.push({ k: "poly", pts: eye(1), fill: mix(pal.eye, pal.line, .35), line: "", w: 1 });
+    items.push({ k: "poly", pts: eye(.7), fill: pal.eye, line: "", w: 1 });
+    items.push({ k: "poly", pts: [E(ex - .12, ey - .03), E(ex, ey - .022), E(ex + .12, ey + .03), E(ex, ey + .022)], fill: "#000000", line: "", w: 1 }); // slit along the eye
+    const g = E(ex + .06, ey - .03);
+    items.push({ k: "oval", x: g[0], y: g[1], r: Math.max(.8, h * .025), fill: "#ffffffd0", line: "" });
+    // brow ridge: a heavy crescent hooding the top of the eye, lowest at the front, which gives the scowl
+    items.push({ k: "poly", pts: [...bez2(E(.3, .3), E(.58, .12), E(.98, .34)), ...bez2(E(.98, .34), E(.62, .3), E(.3, .3))], fill: dark, line: pal.line, w: 1.2 });
+    const no = E(1.72, .11); // nostril
+    items.push({ k: "oval", x: no[0], y: no[1], r: Math.max(1, h * .045), fill: pal.line, line: "" });
   }
   items.push(...over);
   if (a.body === "eastern") for (const s of [-1, 1]) for (const [len, wd] of [[1, .16], [.65, .12]]) // long flowing whiskers
