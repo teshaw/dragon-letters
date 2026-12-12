@@ -48,7 +48,7 @@ export function createAnimator(ctx, layers, getSettings) {
       if (moves) {
         a = .035 * Math.sin(clock * 1.3 + h.ph); // slow idle sway
         if (h.shakeT > 0) { h.shakeT -= dt; const p = 1 - Math.max(0, h.shakeT) / h.shakeDur; a += .34 * Math.sin(p * Math.PI) * Math.sin(p * 26); } // quick shake
-        else if ((h.nextShake -= dt) <= 0) { h.shakeDur = h.shakeT = rnd(.8, 1.2); h.nextShake = rnd(6, 14); }
+        else if ((h.nextShake -= dt) <= 0) { h.shakeDur = h.shakeT = rnd(.8, 1.2); h.nextShake = rnd(12, 30); }
       }
       h.angle = a;
       if (mode === "off" || parts.length > 500) continue;
@@ -56,7 +56,7 @@ export function createAnimator(ctx, layers, getSettings) {
       const pose = { x: g.pivot[0] + bx * c - by * s, y: g.pivot[1] + bx * s + by * c, dx: g.dx * c - g.dy * s, dy: g.dx * s + g.dy * c, h: g.h };
       if (h.flameT > 0) { h.flameT -= dt; h.acc += dt * 70; while (h.acc >= 1) { h.acc--; flame(parts, pose); } }
       else {
-        if (mode === "fire" && (h.nextFlame -= dt) <= 0) { h.flameT = rnd(1, 1.6); h.nextFlame = rnd(7, 16); }
+        if (mode === "fire" && (h.nextFlame -= dt) <= 0) { h.flameT = rnd(1, 1.6); h.nextFlame = rnd(14, 24); }
         if ((h.sm -= dt) <= 0) { puff(parts, pose); puff(parts, pose); h.sm = rnd(1.2, 2.8); }
       }
     }
