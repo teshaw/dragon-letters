@@ -9,7 +9,7 @@ import { bodyOf } from "./bodies.js";
 
 // wrap: true / false, or "auto" to wrap only when that makes the letters noticeably bigger than one long line
 export function buildScene(text, seed, opts, W, H, wrap = "auto") {
-  const words = text.toUpperCase().split(/\s+/).map(w => [...w].filter(c => LETTERS[c] || PROPS[c])).filter(w => w.length);
+  const words = text.toUpperCase().split(/\s+/).map(w => [...w].filter(c => LETTERS[c] || (!opts.noProps && PROPS[c]))).filter(w => w.length);
   if (!words.length) { const e = []; e.parts = { below: [], above: [], legs: [], heads: [], props: [] }; return e; }
   const gap = .45, tightGap = .04, sp = WIDTH[" "] + 2 * gap;
   // Gap between two glyphs in a word: brackets and # fit together with almost no gap; everything else gets the usual gap

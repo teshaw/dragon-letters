@@ -13,8 +13,10 @@
   <select id="wrap" aria-label="Line wrapping" title="Line wrapping">
     <option value="auto" selected>Wrap: auto</option><option value="on">Wrap: on</option><option value="off">Wrap: off</option>
   </select>
+  <label class="check" title="Leave punctuation out of the drawing"><input id="nopunct" type="checkbox" checked disabled> Ignore punctuation</label>
   <select id="snips" aria-label="Saved snippets"><option value="">Snippets…</option></select>
   <button id="snipsave" title="Save this text as a snippet">Save text</button>
+  <button id="save" hidden aria-haspopup="dialog">Save…</button>
   <button id="snipdel" title="Delete the selected snippet" hidden>Delete</button>
   <div class="bodypick">
     <span class="lbl">Body</span>
@@ -23,7 +25,6 @@
   </div>
   <div id="themes" class="themes" role="radiogroup" aria-label="Colour theme"></div>
   <button id="customize" aria-expanded="false" aria-controls="panel">Customize</button>
-  <button id="save" hidden aria-haspopup="dialog">Save…</button>
 </header>
 <main>
   <div id="stage"><canvas id="cv"></canvas></div>
