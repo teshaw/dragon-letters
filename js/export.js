@@ -30,7 +30,7 @@ function renderPNG(scene, W, H, scale, transparent) {
   const g = c.getContext("2d");
   if (!g) return Promise.resolve(null);
   g.setTransform(scale, 0, 0, scale, 0, 0);
-  if (!transparent) { g.fillStyle = BG; g.fillRect(0, 0, W, H); }
+  if (!transparent) { g.fillStyle = scene.bg || BG; g.fillRect(0, 0, W, H); }
   paintItems(g, scene);
   return new Promise(res => c.toBlob(res, "image/png"));
 }

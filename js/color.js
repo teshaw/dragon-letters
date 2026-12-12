@@ -1,4 +1,6 @@
 export const BG = "#14110f";
+// Manuscript style: parchment ground, iron-gall ink, gold leaf, and vermilion and lapis for the rubrics
+export const MANUSCRIPT = { bg: "#eedcb0", ink: "#4a2e18", gold: "#d9a929", red: "#b22a1f", blue: "#2a4d8f" };
 
 export function hexcol(h, s, v) {
   h = ((h % 1) + 1) % 1;
