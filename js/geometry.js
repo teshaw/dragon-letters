@@ -1,3 +1,72 @@
+const plen = pts => { let s = 0; for (let i = 1; i < pts.length; i++) s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return s; };
+// Drop the first `d` of arc length from a polyline (interpolating the new start point)
+function trimStart(pts, d) {
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (l >= d) { const f = d / (l || 1); return [[a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], ...pts.slice(i)]; }
+    d -= l;
+  }
+  return [pts[pts.length - 1]];
+}
+const trimEnd = (pts, d) => trimStart(pts.slice().reverse(), d).reverse();
+
+// Flatten an SVG-style path ("M x,y L x,y Q cx,cy x,y C c1x,c1y c2x,c2y x,y", absolute coords only) into a polyline.
+// Each curve is sampled at `seg` evenly spaced t values. Where two segments meet at an angle, the joint is filleted
+// with a quadratic curve reaching up to `round` along each side (capped so it never eats more than 45% of a segment),
+// so a dragon's body bends round the corner instead of folding.
+export function flattenPath(d, { seg = 16, round = .12 } = {}) {
+  const tok = d.match(/[MLQC]|-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?/gi) || [];
+  const segs = []; // each a polyline including its start point
+  let i = 0, cmd = null, cur = null;
+  const num = () => { const v = parseFloat(tok[i++]); if (Number.isNaN(v)) throw new Error(`bad path "${d}"`); return v; };
+  const pt = () => [num(), num()];
+  while (i < tok.length) {
+    if (/^[MLQC]$/i.test(tok[i])) cmd = tok[i++].toUpperCase();
+    else if (!cmd) throw new Error(`path must start with M: "${d}"`);
+    const p0 = cur, out = [p0];
+    if (cmd === "M") { if (cur) throw new Error(`one subpath per stroke: "${d}"`); cur = pt(); cmd = "L"; continue; }
+    if (!cur) throw new Error(`path must start with M: "${d}"`);
+    if (cmd === "L") out.push(pt());
+    else if (cmd === "Q") {
+      const c = pt(), p = pt();
+      for (let k = 1; k <= seg; k++) { const t = k / seg, u = 1 - t; out.push([u * u * p0[0] + 2 * u * t * c[0] + t * t * p[0], u * u * p0[1] + 2 * u * t * c[1] + t * t * p[1]]); }
+    } else {
+      const c1 = pt(), c2 = pt(), p = pt();
+      for (let k = 1; k <= seg; k++) {
+        const t = k / seg, u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, e = t * t * t;
+        out.push([a * p0[0] + b * c1[0] + c * c2[0] + e * p[0], a * p0[1] + b * c1[1] + c * c2[1] + e * p[1]]);
+      }
+    }
+    cur = out[out.length - 1];
+    segs.push(out);
+  }
+  if (!segs.length) return cur ? [cur] : [];
+  // Fillet each joint that turns by more than ~15 degrees
+  const lens = segs.map(plen), cut = segs.map(() => [0, 0]), fillets = [];
+  for (let j = 0; j < segs.length - 1; j++) {
+    const A = segs[j], B = segs[j + 1], P = A[A.length - 1];
+    const ax = P[0] - A[A.length - 2][0], ay = P[1] - A[A.length - 2][1], bx = B[1][0] - P[0], by = B[1][1] - P[1];
+    const cos = (ax * bx + ay * by) / ((Math.hypot(ax, ay) * Math.hypot(bx, by)) || 1);
+    if (cos > .966) { fillets.push(null); continue; }
+    const r = Math.min(round, lens[j] * .45, lens[j + 1] * .45);
+    cut[j][1] = cut[j + 1][0] = r;
+    fillets.push(P);
+  }
+  const pts = [];
+  segs.forEach((s, j) => {
+    let p = s;
+    if (cut[j][0]) p = trimStart(p, cut[j][0]);
+    if (cut[j][1]) p = trimEnd(p, cut[j][1]);
+    pts.push(...(j && !cut[j][0] ? p.slice(1) : p)); // skip the shared joint point when it wasn't filleted
+    const c = fillets[j];
+    if (c) {
+      const a = pts[pts.length - 1], b = trimStart(segs[j + 1], cut[j + 1][0])[0];
+      for (let k = 1; k < 8; k++) { const t = k / 8, u = 1 - t; pts.push([u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]]); }
+    }
+  });
+  return pts;
+}
+
 export function chaikin(pts, n = 3) {
   for (let k = 0; k < n; k++) {
     const out = [pts[0]];
